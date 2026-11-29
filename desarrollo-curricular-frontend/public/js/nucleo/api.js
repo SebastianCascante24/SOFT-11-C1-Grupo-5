@@ -36,10 +36,10 @@ async function pedirApi(metodo, ruta, datos) {
         window.location.href = RUTA_LOGIN;
     }
 
-    // Si la API respondio con un error, lo lanza con su mensaje.
     if (!respuesta.ok) {
-        const error = new Error(contenido.mensaje || 'Ocurrió un error');
+        const error = new Error(contenido.mensaje || "Ocurrió un error");
         error.estado = respuesta.status;
+        error.errores = contenido.errores || {};
         throw error;
     }
 
@@ -48,6 +48,12 @@ async function pedirApi(metodo, ruta, datos) {
 
 // Atajos
 const Api = {
+    erroresFormulario(error, prefijo) {
+        return Object.fromEntries(Object.entries(error.errores || {}).flatMap(([campo, mensaje]) => {
+            const id = prefijo + "-" + (campo === "correoPersonal" ? "correo-personal" : campo);
+            return document.getElementById(id) ? [[id, mensaje]] : [];
+        }));
+    },
     obtener: (ruta) => pedirApi('GET', ruta),
     crear: (ruta, datos) => pedirApi('POST', ruta, datos),
     actualizar: (ruta, datos) => pedirApi('PUT', ruta, datos),

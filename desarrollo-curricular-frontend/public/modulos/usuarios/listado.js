@@ -10,8 +10,6 @@
 
 const ListadoUsuarios = {
 
-    clave: "grupo5_usuarios",
-
     usuarios: [],
 
     generos: {
@@ -27,16 +25,6 @@ const ListadoUsuarios = {
         vice: "Vicerrectoría",
         dc: "Desarrollo Curricular",
         dir: "Dirección de Escuela / Carrera"
-    },
-
-    // Obtener los usuarios almacenados.
-    obtenerUsuarios() {
-
-        const datos = JSON.parse(
-            localStorage.getItem(this.clave) || "[]"
-        );
-
-        return Array.isArray(datos) ? datos : [];
     },
 
     // Mostrar mensajes integrados en la interfaz.
@@ -121,6 +109,17 @@ const ListadoUsuarios = {
 
         acciones.appendChild(enlacePerfil);
 
+        if (this.abrirConfirmacionEstado) {
+            const botonEstado = document.createElement("button");
+            const activo = usuario.activo !== false;
+            botonEstado.type = "button";
+            botonEstado.className = activo ? "btn btn-outline-danger btn-sm" : "btn btn-outline-success btn-sm";
+            botonEstado.textContent = activo ? "Inactivar" : "Activar";
+            botonEstado.dataset.usuarioEstado = usuario.id;
+            botonEstado.addEventListener("click", () => this.abrirConfirmacionEstado(usuario));
+            acciones.appendChild(botonEstado);
+        }
+
         celda.appendChild(acciones);
 
         return celda;
@@ -164,9 +163,13 @@ const ListadoUsuarios = {
 
             });
 
-            fila.appendChild(
-                this.crearAcciones(usuario)
-            );
+            const estado = document.createElement("td");
+            const indicador = document.createElement("span");
+            const activo = usuario.activo !== false;
+            indicador.className = activo ? "badge text-bg-success" : "badge text-bg-secondary";
+            indicador.textContent = activo ? "Activo" : "Inactivo";
+            estado.appendChild(indicador);
+            fila.append(estado, this.crearAcciones(usuario));
 
             tabla.appendChild(fila);
 
@@ -228,8 +231,72 @@ const ListadoUsuarios = {
         }
     },
 
+    prepararCambioEstado(buscador, sesion) {
+        const dialogo = document.getElementById("modal-estado-usuario");
+        const texto = document.getElementById("texto-estado-usuario");
+        const mensajeError = document.getElementById("error-estado-usuario");
+        const confirmar = document.getElementById("confirmar-estado-usuario");
+        const cancelar = document.getElementById("cancelar-estado-usuario");
+        const modal = bootstrap.Modal.getOrCreateInstance(dialogo);
+        let seleccionado;
+        let guardando = false;
+
+        this.abrirConfirmacionEstado = usuario => {
+            seleccionado = usuario;
+            const activar = usuario.activo === false;
+            const accion = activar ? "Activar" : "Inactivar";
+            texto.textContent = `¿Desea ${accion.toLowerCase()} a ${usuario.nombre}?`;
+            if (!activar && String(usuario.id) === String(sesion.id)) {
+                texto.textContent += " Está cambiando el estado de su propia cuenta.";
+            }
+            confirmar.textContent = accion;
+            confirmar.className = activar ? "btn btn-success" : "btn btn-danger";
+            confirmar.disabled = true;
+            mensajeError.hidden = true;
+            modal.show();
+        };
+
+        dialogo.addEventListener("shown.bs.modal", () => {
+            confirmar.disabled = false;
+            cancelar.focus();
+        });
+        dialogo.addEventListener("hide.bs.modal", evento => {
+            if (guardando) evento.preventDefault();
+        });
+        dialogo.addEventListener("hidden.bs.modal", () => {
+            const boton = Array.from(document.querySelectorAll("[data-usuario-estado]"))
+                .find(elemento => elemento.dataset.usuarioEstado === String(seleccionado.id));
+            (boton || buscador).focus();
+            seleccionado = null;
+        });
+
+        confirmar.addEventListener("click", async () => {
+            if (guardando || !seleccionado) return;
+            guardando = true;
+            confirmar.disabled = true;
+            mensajeError.hidden = true;
+            const usuario = seleccionado;
+            const activo = usuario.activo === false;
+            try {
+                const ruta = "/usuarios/" + encodeURIComponent(usuario.id) + "/estado";
+                const actualizado = await Api.actualizar(ruta, { activo });
+                this.usuarios = this.usuarios.map(item => item.id === usuario.id ? actualizado : item);
+                this.filtrarUsuarios(buscador.value);
+                Notificacion.mostrar("exito", activo ? "Usuario activado." : "Usuario inactivado.");
+            } catch (error) {
+                mensajeError.textContent = error.message;
+                mensajeError.hidden = false;
+                return;
+            } finally {
+                guardando = false;
+                confirmar.disabled = false;
+            }
+            modal.hide();
+        });
+    },
+
     // Inicializar el listado.
-    iniciar() {
+    async iniciar() {
 
         const tabla = document.getElementById("tabla-usuarios");
 
@@ -243,7 +310,7 @@ const ListadoUsuarios = {
 
         try {
 
-            this.usuarios = this.obtenerUsuarios();
+            this.usuarios = await Api.obtener("/usuarios");
 
         } catch (error) {
 
@@ -253,12 +320,15 @@ const ListadoUsuarios = {
             );
 
             this.mostrarMensaje(
-                "No fue posible leer los usuarios almacenados.",
+                error.message,
                 "danger"
             );
 
             return;
         }
+
+        const sesion = Autenticacion.obtenerSesion();
+        if (sesion?.rol === "admin") this.prepararCambioEstado(buscador, sesion);
 
         // Mostrar todos los usuarios inicialmente.
         this.filtrarUsuarios("");

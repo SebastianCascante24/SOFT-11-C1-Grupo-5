@@ -5,53 +5,14 @@
  * Módulo: Gestión de escuelas
  * Registro y modificación de escuelas
  * Proyecto Integrador - Grupo 5
- * Prototipo académico con localStorage y Bootstrap
+ * Integración con la API y Bootstrap.
  */
 
 const Escuelas = {
 
-    clave: "grupo5_escuelas",
-
-    claveUsuarios: "grupo5_usuarios",
-
-    // Obtener las escuelas registradas.
-    obtenerEscuelas() {
-
-        const datos = JSON.parse(
-            localStorage.getItem(this.clave) || "[]"
-        );
-
-        if (!Array.isArray(datos)) {
-
-            throw new Error(
-                "Formato de almacenamiento de escuelas inválido."
-            );
-        }
-
-        return datos;
-    },
-
-    // Obtener los usuarios registrados.
-    obtenerUsuarios() {
-
-        const datos = JSON.parse(
-            localStorage.getItem(this.claveUsuarios) || "[]"
-        );
-
-        if (!Array.isArray(datos)) {
-
-            throw new Error(
-                "Formato de almacenamiento de usuarios inválido."
-            );
-        }
-
-        return datos;
-    },
-
-    // Obtener únicamente usuarios con rol de director.
     obtenerDirectores() {
 
-        return this.obtenerUsuarios().filter(usuario =>
+        return this.directores.filter(usuario =>
 
             usuario.rol === "dir" &&
 
@@ -209,7 +170,7 @@ const Escuelas = {
     },
 
     // Validar los datos del formulario.
-    validar(escuela, escuelas, escuelaOriginal = null) {
+    validar(escuela, escuelaOriginal = null) {
 
         const errores = {};
 
@@ -233,21 +194,6 @@ const Escuelas = {
             errores.codigo =
                 "El código solo puede contener letras, números y guiones.";
 
-        } else if (
-
-            !escuelaOriginal &&
-
-            escuelas.some(item =>
-
-                this.normalizarCodigo(item.codigo) ===
-                escuela.codigo
-
-            )
-
-        ) {
-
-            errores.codigo =
-                "Ya existe una escuela registrada con este código.";
         }
 
         // Nombre de escuela.
@@ -296,7 +242,7 @@ const Escuelas = {
     },
 
     // Inicializar el módulo.
-    iniciar() {
+    async iniciar() {
 
         const formulario = document.getElementById(
             "formularioEscuela"
@@ -366,6 +312,7 @@ const Escuelas = {
 
         // Cargar los datos iniciales.
         try {
+            this.directores = await Api.obtener("/usuarios/directores");
 
             if (modoEdicion) {
 
@@ -386,11 +333,7 @@ const Escuelas = {
                         "Actualice los datos de la escuela seleccionada.";
                 }
 
-                escuelaOriginal = this.obtenerEscuelas().find(
-
-                    escuela => escuela.codigo === codigoEditar
-
-                );
+                escuelaOriginal = await Api.obtener("/escuelas/" + encodeURIComponent(codigoEditar));
 
                 if (!escuelaOriginal) {
 
@@ -437,7 +380,7 @@ const Escuelas = {
 
             this.mostrarMensaje(
 
-                "No fue posible cargar los datos del formulario. Regrese al listado e inténtelo nuevamente."
+                error.message
 
             );
 
@@ -488,8 +431,10 @@ const Escuelas = {
             }
         );
 
+        botonGuardar.disabled = false;
+
         // Registrar o modificar una escuela.
-        formulario.addEventListener("submit", evento => {
+        formulario.addEventListener("submit", async evento => {
 
             evento.preventDefault();
 
@@ -518,38 +463,15 @@ const Escuelas = {
                 director: campos.director.input.value.trim()
             };
 
+            guardando = true;
+            botonGuardar.disabled = true;
+
             try {
-
-                const escuelas = this.obtenerEscuelas();
-
-                const indiceEscuela = modoEdicion
-
-                    ? escuelas.findIndex(item =>
-
-                        item.codigo === codigoEditar
-
-                    )
-
-                    : -1;
-
-                if (modoEdicion && indiceEscuela === -1) {
-
-                    this.mostrarMensaje(
-                        "No se encontró la escuela que desea modificar."
-                    );
-
-                    return;
-                }
-
                 const errores = this.validar(
 
                     escuela,
 
-                    escuelas,
-
-                    modoEdicion
-                        ? escuelas[indiceEscuela]
-                        : null
+                    escuelaOriginal
 
                 );
 
@@ -573,41 +495,18 @@ const Escuelas = {
 
                     );
 
-                    campos[
-                        Object.keys(errores)[0]
-                    ].input.focus();
+                    guardando = false;
+                    botonGuardar.disabled = false;
+                    campos[Object.keys(errores)[0]].input.focus();
 
                     return;
                 }
 
-                // Actualizar o registrar la escuela.
                 if (modoEdicion) {
-
-                    escuelas[indiceEscuela] = {
-
-                        ...escuelas[indiceEscuela],
-
-                        nombre: escuela.nombre,
-
-                        director: escuela.director
-
-                    };
-
+                    await Api.actualizar("/escuelas/" + encodeURIComponent(codigoEditar), escuela);
                 } else {
-
-                    escuelas.push(escuela);
+                    await Api.crear("/escuelas", escuela);
                 }
-
-                // Guardar los datos.
-                localStorage.setItem(
-
-                    this.clave,
-
-                    JSON.stringify(escuelas)
-
-                );
-
-                guardando = true;
 
                 formulario.querySelectorAll(
                     "input, select, button"
@@ -643,11 +542,14 @@ const Escuelas = {
                     error
                 );
 
-                this.mostrarMensaje(
-
-                    "No fue posible guardar la escuela. Revise el almacenamiento del navegador."
-
-                );
+                guardando = false;
+                botonGuardar.disabled = false;
+                for (const [campo, mensaje] of Object.entries(error.errores || {})) {
+                    const entrada = campos[campo === "directorId" ? "director" : campo === "escuelaCodigo" ? "escuela" : campo];
+                    if (entrada) this.mostrarError(entrada, mensaje);
+                }
+                if (error.estado === 409) this.mostrarError(campos.codigo, error.message);
+                this.mostrarMensaje(error.message);
             }
         });
 

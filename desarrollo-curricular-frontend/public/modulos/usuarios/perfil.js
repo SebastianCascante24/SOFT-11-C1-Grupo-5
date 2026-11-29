@@ -6,12 +6,10 @@
  * Consulta y modificación del perfil personal
  * Consulta de perfiles por el administrador
  * Proyecto Integrador - Grupo 5
- * Prototipo académico con localStorage y Bootstrap
+ * Integración con la API y Bootstrap.
  */
 
 const Perfil = {
-
-    clave: "grupo5_usuarios",
 
     opciones: ["👤", "👩‍💻", "👨‍💻", "🎓", "⭐", "🌿"],
 
@@ -31,53 +29,12 @@ const Perfil = {
     },
 
     // Obtener los usuarios registrados.
-    obtenerTodos() {
-
-        try {
-
-            const datos = JSON.parse(
-                localStorage.getItem(this.clave) || "[]"
-            );
-
-            return Array.isArray(datos) ? datos : [];
-
-        } catch {
-
-            return [];
-        }
-    },
-
     // Obtener la sesión actual.
-    obtenerSesion() {
-
-        try {
-
-            return JSON.parse(
-                localStorage.getItem("grupo5_sesion") || "null"
-            );
-
-        } catch {
-
-            return null;
-        }
-    },
-
     // Obtener el usuario autenticado.
-    obtenerUsuarioAutenticado() {
-
-        const sesion = this.obtenerSesion();
-
-        if (!sesion) return null;
-
-        return this.obtenerTodos().find(
-            usuario => String(usuario.id) === String(sesion.id)
-        ) || null;
-    },
-
     // Comprobar que el usuario puede modificar su propio perfil.
     puedeModificarPerfil(id) {
 
-        const usuario = this.obtenerUsuarioAutenticado();
+        const usuario = Autenticacion.obtenerSesion();
 
         return usuario !== null &&
             String(usuario.id) === String(id);
@@ -437,7 +394,8 @@ const Perfil = {
                 String(seleccionado)
             );
 
-            boton.addEventListener("click", () => {
+            boton.addEventListener("click", async () => {
+                if (this.guardando) return;
 
                 if (!this.puedeModificarPerfil(usuario.id)) {
 
@@ -450,38 +408,12 @@ const Perfil = {
                     return;
                 }
 
-                const actuales = this.obtenerTodos();
-
-                const indice = actuales.findIndex(
-
-                    u => String(u.id) === String(usuario.id)
-
-                );
-
-                if (indice === -1) {
-
-                    this.mostrarMensaje(
-                        "mensaje-avatar",
-                        "No se encontró el usuario.",
-                        "danger"
-                    );
-
-                    return;
-                }
-
-                actuales[indice].avatar = opcion;
-
+                this.guardando = true;
+                const botones = contenedor.querySelectorAll("button");
+                botones.forEach(b => { b.disabled = true; });
                 try {
-
-                    localStorage.setItem(
-
-                        this.clave,
-
-                        JSON.stringify(actuales)
-
-                    );
-
-                    usuario.avatar = opcion;
+                    const ruta = "/usuarios/" + encodeURIComponent(usuario.id);
+                    Object.assign(usuario, await Api.actualizar(ruta, { avatar: opcion }));
 
                     this.mostrarDatos(usuario);
 
@@ -514,13 +446,11 @@ const Perfil = {
                         "Avatar guardado correctamente."
                     );
 
-                } catch {
-
-                    this.mostrarMensaje(
-                        "mensaje-avatar",
-                        "No se pudo guardar el avatar.",
-                        "danger"
-                    );
+                } catch (error) {
+                    this.mostrarMensaje("mensaje-avatar", error.message, "danger");
+                } finally {
+                    this.guardando = false;
+                    botones.forEach(b => { b.disabled = false; });
                 }
             });
 
@@ -635,25 +565,6 @@ const Perfil = {
                 errores["perfil-correo-personal"] =
                     "El correo personal debe ser diferente del institucional.";
 
-            } else if (
-
-                this.obtenerTodos().some(u =>
-
-                    String(u.id) !== String(usuario.id) &&
-
-                    (
-                        String(u.correoPersonal || "")
-                            .trim().toLowerCase() === datos.correoPersonal ||
-
-                        String(u.correo || "")
-                            .trim().toLowerCase() === datos.correoPersonal
-                    )
-                )
-
-            ) {
-
-                errores["perfil-correo-personal"] =
-                    "Este correo ya está registrado.";
             }
         }
 
@@ -685,12 +596,10 @@ const Perfil = {
     },
 
     // Inicialización del módulo.
-    iniciar() {
+    async iniciar() {
 
         const usuarioAutenticado =
-            this.obtenerUsuarioAutenticado();
-
-        const usuarios = this.obtenerTodos();
+            Autenticacion.obtenerSesion();
 
         const parametros =
             new URLSearchParams(window.location.search);
@@ -779,21 +688,14 @@ const Perfil = {
             return;
         }
 
-        // Buscar al usuario seleccionado.
-        const usuario = usuarios.find(
-
-            u => String(u.id) === idObjetivo
-
-        );
-
-        if (!usuario) {
-
-            this.mostrarMensaje(
-                "perfil-datos",
-                "No se encontró el usuario solicitado.",
-                "danger"
-            );
-
+        let usuario;
+        try {
+            usuario = await Api.obtener("/usuarios/" + encodeURIComponent(idObjetivo));
+        } catch (error) {
+            const mensaje = error.estado === 404 && esPerfilPropio
+                ? "La cuenta de la sesión actual no tiene un perfil asociado en la API."
+                : error.message;
+            this.mostrarMensaje("perfil-datos", mensaje, "danger");
             return;
         }
 
@@ -811,7 +713,7 @@ const Perfil = {
         if (avatarEncabezado) {
 
             avatarEncabezado.textContent =
-                usuarioAutenticado.avatar || "👤";
+                (esPerfilPropio ? usuario.avatar : usuarioAutenticado.avatar) || "👤";
         }
 
         // Si se consulta otro usuario, finalizar aquí.
@@ -915,9 +817,10 @@ const Perfil = {
         });
 
         // Guardar cambios del perfil personal.
-        formulario.addEventListener("submit", evento => {
+        formulario.addEventListener("submit", async evento => {
 
             evento.preventDefault();
+            if (this.guardando) return;
 
             this.limpiarValidaciones(formulario);
 
@@ -973,65 +876,22 @@ const Perfil = {
                 return;
             }
 
-            const actuales = this.obtenerTodos();
-
-            const indice = actuales.findIndex(
-
-                u => String(u.id) === String(usuario.id)
-
-            );
-
-            if (indice === -1) {
-
-                this.mostrarMensaje(
-                    "mensaje-editar-perfil",
-                    "No se encontró el usuario.",
-                    "danger"
-                );
-
-                return;
-            }
-
-            actuales[indice] = {
-
-                ...actuales[indice],
-
-                ...datos,
-
-                telefono: datos.telefono.replace(
-                    /[\s()-]/g,
-                    ""
-                ),
-
-                fechaModificacion: new Date().toISOString()
-            };
-
+            const botonGuardar = formulario.querySelector('[type="submit"]');
+            this.guardando = true;
+            botonGuardar.disabled = true;
             try {
-
-                localStorage.setItem(
-
-                    this.clave,
-
-                    JSON.stringify(actuales)
-
-                );
-
-                Object.assign(usuario, actuales[indice]);
-
+                const ruta = "/usuarios/" + encodeURIComponent(usuario.id);
+                Object.assign(usuario, await Api.actualizar(ruta, datos));
                 this.mostrarDatos(usuario);
-
-                this.mostrarMensaje(
-                    "mensaje-editar-perfil",
-                    "Perfil actualizado correctamente."
-                );
-
-            } catch {
-
-                this.mostrarMensaje(
-                    "mensaje-editar-perfil",
-                    "No se pudieron guardar los cambios.",
-                    "danger"
-                );
+                this.mostrarMensaje("mensaje-editar-perfil", "Perfil actualizado correctamente.");
+            } catch (error) {
+                const erroresApi = Api.erroresFormulario(error, "perfil");
+                Object.entries(erroresApi).forEach(([campo, mensaje]) => this.marcarError(campo, mensaje));
+                document.getElementById(Object.keys(erroresApi)[0])?.focus();
+                this.mostrarMensaje("mensaje-editar-perfil", error.message, "danger");
+            } finally {
+                this.guardando = false;
+                botonGuardar.disabled = false;
             }
         });
     }

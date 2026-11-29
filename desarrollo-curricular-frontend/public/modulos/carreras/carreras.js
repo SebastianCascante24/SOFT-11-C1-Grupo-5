@@ -9,29 +9,6 @@
 
 const Carreras = {
 
-    clave: "grupo5_carreras",
-
-    claveEscuelas: "grupo5_escuelas",
-
-    claveUsuarios: "grupo5_usuarios",
-
-    // Leer información del almacenamiento.
-    leer(clave) {
-
-        const datos = JSON.parse(
-            localStorage.getItem(clave) || "[]"
-        );
-
-        if (!Array.isArray(datos)) {
-
-            throw new Error(
-                "Formato de almacenamiento inválido."
-            );
-        }
-
-        return datos;
-    },
-
     // Normalizar el código de carrera.
     normalizarCodigo(codigo) {
 
@@ -43,8 +20,7 @@ const Carreras = {
     // Obtener usuarios con rol de director.
     obtenerDirectores() {
 
-        return this.leer(this.claveUsuarios)
-            .filter(usuario => usuario.rol === "dir");
+        return this.directores;
     },
 
     // Agregar opciones a un selector.
@@ -121,11 +97,11 @@ const Carreras = {
     },
 
     // Validar la información de la carrera.
-    validar(carrera, carreras, modoEdicion) {
+    validar(carrera, modoEdicion) {
 
         const errores = {};
 
-        const escuelas = this.leer(this.claveEscuelas);
+        const escuelas = this.escuelas;
 
         const directores = this.obtenerDirectores();
 
@@ -151,21 +127,6 @@ const Carreras = {
             errores.codigo =
                 "El código solo puede contener letras, números y guiones.";
 
-        } else if (
-
-            !modoEdicion &&
-
-            carreras.some(item =>
-
-                this.normalizarCodigo(item.codigo) ===
-                carrera.codigo
-
-            )
-
-        ) {
-
-            errores.codigo =
-                "Ya existe una carrera registrada con este código.";
         }
 
         // Validación del nombre.
@@ -226,7 +187,7 @@ const Carreras = {
     },
 
     // Inicializar el formulario.
-    iniciar() {
+    async iniciar() {
 
         const formulario = document.getElementById(
             "form-carrera"
@@ -331,8 +292,11 @@ const Carreras = {
 
         // Cargar escuelas y directores.
         try {
+            [this.escuelas, this.directores] = await Promise.all([
+                Api.obtener("/escuelas"), Api.obtener("/usuarios/directores")
+            ]);
 
-            const escuelas = this.leer(this.claveEscuelas);
+            const escuelas = this.escuelas;
 
             const directores = this.obtenerDirectores();
 
@@ -371,12 +335,7 @@ const Carreras = {
             // Configurar el modo de edición.
             if (modoEdicion) {
 
-                carreraOriginal = this.leer(this.clave)
-                    .find(carrera =>
-
-                        carrera.codigo === codigoEditar
-
-                    );
+                carreraOriginal = await Api.obtener("/carreras/" + encodeURIComponent(codigoEditar));
 
                 if (!carreraOriginal) {
 
@@ -437,7 +396,7 @@ const Carreras = {
 
             this.mostrarMensaje(
 
-                "No fue posible cargar los datos de la carrera. Regrese al listado e inténtelo nuevamente."
+                error.message
 
             );
 
@@ -488,8 +447,10 @@ const Carreras = {
             }
         );
 
+        botonGuardar.disabled = false;
+
         // Registrar o modificar una carrera.
-        formulario.addEventListener("submit", evento => {
+        formulario.addEventListener("submit", async evento => {
 
             evento.preventDefault();
 
@@ -523,38 +484,13 @@ const Carreras = {
                     campos.director.input.value
             };
 
+            guardando = true;
+            botonGuardar.disabled = true;
+
             try {
-
-                const carreras = this.leer(this.clave);
-
-                const indice = modoEdicion
-
-                    ? carreras.findIndex(item =>
-
-                        item.codigo === codigoEditar
-
-                    )
-
-                    : -1;
-
-                if (modoEdicion && indice === -1) {
-
-                    this.mostrarMensaje(
-
-                        "No se encontró la carrera que desea modificar."
-
-                    );
-
-                    return;
-                }
-
                 const errores = this.validar(
 
-                    carrera,
-
-                    carreras,
-
-                    modoEdicion
+                    carrera, modoEdicion
 
                 );
 
@@ -578,52 +514,18 @@ const Carreras = {
 
                     );
 
-                    campos[
-                        Object.keys(errores)[0]
-                    ].input.focus();
+                    guardando = false;
+                    botonGuardar.disabled = false;
+                    campos[Object.keys(errores)[0]].input.focus();
 
                     return;
                 }
 
-                // Modificar una carrera existente.
                 if (modoEdicion) {
-
-                    carreras[indice] = {
-
-                        ...carreras[indice],
-
-                        nombre: carrera.nombre,
-
-                        escuelaCodigo: carrera.escuelaCodigo,
-
-                        directorId: carrera.directorId
-                    };
-
+                    await Api.actualizar("/carreras/" + encodeURIComponent(codigoEditar), carrera);
                 } else {
-
-                    // Registrar una nueva carrera.
-                    carreras.push({
-
-                        id: crypto.randomUUID(),
-
-                        ...carrera,
-
-                        fechaRegistro:
-                            new Date().toISOString()
-
-                    });
+                    await Api.crear("/carreras", carrera);
                 }
-
-                // Guardar los datos.
-                localStorage.setItem(
-
-                    this.clave,
-
-                    JSON.stringify(carreras)
-
-                );
-
-                guardando = true;
 
                 formulario.querySelectorAll(
                     "input, select, button"
@@ -659,11 +561,14 @@ const Carreras = {
                     error
                 );
 
-                this.mostrarMensaje(
-
-                    "No fue posible guardar la carrera. Revise el almacenamiento del navegador."
-
-                );
+                guardando = false;
+                botonGuardar.disabled = false;
+                for (const [campo, mensaje] of Object.entries(error.errores || {})) {
+                    const entrada = campos[campo === "directorId" ? "director" : campo === "escuelaCodigo" ? "escuela" : campo];
+                    if (entrada) this.mostrarError(entrada, mensaje);
+                }
+                if (error.estado === 409) this.mostrarError(campos.codigo, error.message);
+                this.mostrarMensaje(error.message);
             }
         });
 

@@ -2,38 +2,12 @@
 /*
  * HU-09: Modificar usuarios registrados
  * Proyecto Integrador - Grupo 5
- * Prototipo académico con localStorage.
+ * Integración con la API y Bootstrap.
  */
 
 "use strict";
 
 const EditarUsuario = {
-
-    clave: "grupo5_usuarios",
-
-    obtenerTodos() {
-        try {
-            const datos = JSON.parse(
-                localStorage.getItem(this.clave) || "[]"
-            );
-
-            return Array.isArray(datos) ? datos : [];
-
-        } catch {
-            return [];
-        }
-    },
-
-    obtenerSesion() {
-        try {
-            return JSON.parse(
-                localStorage.getItem("grupo5_sesion") || "null"
-            );
-
-        } catch {
-            return null;
-        }
-    },
 
     // Obtener la fecha máxima permitida: 18 años atrás.
     obtenerFechaMaximaNacimiento() {
@@ -148,7 +122,7 @@ const EditarUsuario = {
         }
     },
 
-    validar(datos, id) {
+    validar(datos) {
 
         const errores = {};
 
@@ -184,17 +158,6 @@ const EditarUsuario = {
             errores["editar-correo"] =
                 "Ingrese un correo válido.";
 
-        } else if (
-
-            this.obtenerTodos().some(usuario =>
-                usuario.id !== id &&
-                String(usuario.correo).trim().toLowerCase() === datos.correo
-            )
-
-        ) {
-
-            errores["editar-correo"] =
-                "Ese correo ya pertenece a otro usuario.";
         }
 
         // Validación del teléfono.
@@ -241,7 +204,7 @@ const EditarUsuario = {
         return errores;
     },
 
-    iniciar() {
+    async iniciar() {
 
         const formulario =
             document.getElementById("form-editar-usuario");
@@ -260,7 +223,7 @@ const EditarUsuario = {
 
         const id = parametros.get("id");
 
-        const sesion = this.obtenerSesion();
+        const sesion = Autenticacion.obtenerSesion();
 
         // Verificación de permisos del prototipo.
         if (!sesion || sesion.rol !== "admin") {
@@ -276,22 +239,17 @@ const EditarUsuario = {
             return;
         }
 
-        const usuarios = this.obtenerTodos();
-
-        const usuario = usuarios.find(u => u.id === id);
-
-        if (!usuario) {
-
-            this.mostrarMensaje(
-                "No se encontró el usuario solicitado."
-            );
-
-            if (botonGuardar) {
-                botonGuardar.disabled = true;
-            }
-
+        const ruta = "/usuarios/" + encodeURIComponent(id ?? "");
+        let usuario;
+        botonGuardar.disabled = true;
+        try {
+            if (!id) throw new Error("Indique el usuario que desea editar.");
+            usuario = await Api.obtener(ruta);
+        } catch (error) {
+            this.mostrarMensaje(error.message);
             return;
         }
+        botonGuardar.disabled = false;
 
         // Cargar los datos existentes.
         document.getElementById("editar-nombre").value =
@@ -345,7 +303,7 @@ const EditarUsuario = {
 
         let guardando = false;
 
-        formulario.addEventListener("submit", evento => {
+        formulario.addEventListener("submit", async evento => {
 
             evento.preventDefault();
 
@@ -353,7 +311,7 @@ const EditarUsuario = {
 
             this.limpiarErrores(formulario);
 
-            const sesionActual = this.obtenerSesion();
+            const sesionActual = Autenticacion.obtenerSesion();
 
             if (!sesionActual || sesionActual.rol !== "admin") {
 
@@ -385,7 +343,7 @@ const EditarUsuario = {
                     .value
             };
 
-            const errores = this.validar(datos, id);
+            const errores = this.validar(datos);
 
             if (Object.keys(errores).length > 0) {
 
@@ -394,126 +352,24 @@ const EditarUsuario = {
                 return;
             }
 
-            const actuales = this.obtenerTodos();
-
-            const indice = actuales.findIndex(u => u.id === id);
-
-            if (indice === -1) {
-
-                this.mostrarMensaje(
-                    "El usuario ya no existe."
-                );
-
-                return;
-            }
-
-            const usuarioAnterior = actuales[indice];
-
-            // El correo institucional debe ser diferente del personal.
-            if (
-
-                String(usuarioAnterior.correoPersonal || "")
-                    .trim().toLowerCase() === datos.correo
-
-            ) {
-
+            if (usuario.correoPersonal === datos.correo) {
                 this.mostrarErrores({
-
-                    "editar-correo":
-                        "El correo institucional debe ser diferente del personal."
-
+                    "editar-correo": "El correo institucional debe ser diferente del personal."
                 });
-
                 return;
             }
 
-            // Conservar los campos que no se están modificando.
-            actuales[indice] = {
-
-                ...usuarioAnterior,
-                ...datos,
-
-                telefono: datos.telefono.replace(/[\s()-]/g, ""),
-
-                fechaModificacion: new Date().toISOString()
-            };
-
-            const correoAnterior = String(usuarioAnterior.correo)
-                .trim().toLowerCase();
-
-            const claveCredenciales = "grupo5_credenciales_demo";
-
-            let credenciales = null;
-
-            try {
-
-                if (correoAnterior !== datos.correo) {
-
-                    credenciales = JSON.parse(
-
-                        localStorage.getItem(claveCredenciales) || "{}"
-
-                    );
-
-                    if (Object.hasOwn(credenciales, correoAnterior)) {
-
-                        delete credenciales[correoAnterior];
-
-                    } else {
-
-                        credenciales = null;
-                    }
-                }
-
-                localStorage.setItem(
-
-                    this.clave,
-
-                    JSON.stringify(actuales)
-
-                );
-
-            } catch {
-
-                this.mostrarMensaje(
-                    "No se pudieron guardar los cambios."
-                );
-
-                return;
-            }
-
-            // Invalidar la credencial de demostración si cambia el correo.
-            if (credenciales !== null) {
-
-                try {
-
-                    localStorage.setItem(
-
-                        claveCredenciales,
-
-                        JSON.stringify(credenciales)
-
-                    );
-
-                } catch {
-
-                    this.mostrarMensaje(
-
-                        "Usuario actualizado, pero no se pudo invalidar la credencial anterior.",
-
-                        "warning"
-
-                    );
-
-                    return;
-                }
-            }
-
-            // Evitar envíos duplicados.
             guardando = true;
-
-            if (botonGuardar) {
-                botonGuardar.disabled = true;
+            botonGuardar.disabled = true;
+            try {
+                await Api.actualizar(ruta, datos);
+            } catch (error) {
+                guardando = false;
+                botonGuardar.disabled = false;
+                const erroresApi = Api.erroresFormulario(error, "editar");
+                if (Object.keys(erroresApi).length) this.mostrarErrores(erroresApi);
+                else this.mostrarMensaje(error.message);
+                return;
             }
 
             // Mostrar confirmación antes de redirigir.

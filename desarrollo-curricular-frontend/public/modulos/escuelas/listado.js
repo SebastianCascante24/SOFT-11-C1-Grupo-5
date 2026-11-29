@@ -5,28 +5,12 @@
  * Módulo: Gestión de escuelas
  * Consulta y búsqueda de escuelas registradas
  * Proyecto Integrador - Grupo 5
- * Prototipo académico con localStorage y Bootstrap
+ * Integración con la API y Bootstrap.
  */
 
 const ListadoEscuelas = {
 
-    clave: "grupo5_escuelas",
-
     // Obtener las escuelas registradas.
-    obtenerTodas() {
-
-        const datos = JSON.parse(
-            localStorage.getItem(this.clave) || "[]"
-        );
-
-        if (!Array.isArray(datos)) {
-
-            throw new Error("Formato de escuelas inválido.");
-        }
-
-        return datos;
-    },
-
     // Normalizar texto para facilitar las búsquedas.
     normalizarTexto(valor) {
 
@@ -239,7 +223,7 @@ const ListadoEscuelas = {
     },
 
     // Inicializar el módulo.
-    iniciar() {
+    async iniciar() {
 
         const tabla = document.getElementById(
             "tablaEscuelas"
@@ -262,7 +246,7 @@ const ListadoEscuelas = {
 
         try {
 
-            escuelas = this.obtenerTodas();
+            escuelas = await Api.obtener("/escuelas");
 
         } catch (error) {
 
@@ -273,7 +257,7 @@ const ListadoEscuelas = {
 
             this.mostrarMensaje(
 
-                "No se pudieron cargar las escuelas registradas.",
+                error.message,
 
                 "danger"
 

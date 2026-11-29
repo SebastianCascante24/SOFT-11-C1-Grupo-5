@@ -9,12 +9,6 @@
 
 const ListadoCarreras = {
 
-    clave: "grupo5_carreras",
-
-    claveEscuelas: "grupo5_escuelas",
-
-    claveUsuarios: "grupo5_usuarios",
-
     carreras: [],
 
     escuelas: [],
@@ -26,22 +20,6 @@ const ListadoCarreras = {
     modalDirector: null,
 
     // Leer información almacenada.
-    leer(clave) {
-
-        const datos = JSON.parse(
-            localStorage.getItem(clave) || "[]"
-        );
-
-        if (!Array.isArray(datos)) {
-
-            throw new Error(
-                "Formato de almacenamiento inválido."
-            );
-        }
-
-        return datos;
-    },
-
     // Normalizar textos para facilitar las búsquedas.
     normalizarTexto(valor) {
 
@@ -79,13 +57,10 @@ const ListadoCarreras = {
     },
 
     // Cargar los datos de los módulos relacionados.
-    cargarDatos() {
-
-        this.carreras = this.leer(this.clave);
-
-        this.escuelas = this.leer(this.claveEscuelas);
-
-        this.usuarios = this.leer(this.claveUsuarios);
+    async cargarDatos() {
+        [this.carreras, this.escuelas, this.usuarios] = await Promise.all([
+            Api.obtener("/carreras"), Api.obtener("/escuelas"), Api.obtener("/usuarios/directores")
+        ]);
     },
 
     // Cargar las escuelas disponibles para el filtro.
@@ -401,6 +376,7 @@ const ListadoCarreras = {
 
     // Abrir el modal para cambiar director.
     abrirModalDirector(carrera) {
+        if (this.guardandoDirector) return;
 
         this.carreraSeleccionada = carrera.codigo;
 
@@ -437,7 +413,7 @@ const ListadoCarreras = {
 
         try {
 
-            const directores = this.leer(this.claveUsuarios)
+            const directores = this.usuarios
                 .filter(usuario =>
 
                     usuario.rol === "dir"
@@ -518,7 +494,7 @@ const ListadoCarreras = {
     },
 
     // Guardar el nuevo director.
-    guardarDirector(evento) {
+    async guardarDirector(evento) {
 
         evento.preventDefault();
 
@@ -536,11 +512,12 @@ const ListadoCarreras = {
             "guardarNuevoDirector"
         );
 
+        if (this.guardandoDirector || botonGuardar.disabled) return;
         const directorId = selector.value;
 
         try {
 
-            const usuarios = this.leer(this.claveUsuarios);
+            const usuarios = this.usuarios;
 
             const directorValido = usuarios.some(usuario =>
 
@@ -567,48 +544,11 @@ const ListadoCarreras = {
                 return;
             }
 
-            const carreras = this.leer(this.clave);
-
-            const indice = carreras.findIndex(carrera =>
-
-                carrera.codigo ===
-                this.carreraSeleccionada
-
-            );
-
-            if (indice === -1) {
-
-                this.mostrarErrorModal(
-
-                    "No se encontró la carrera seleccionada."
-
-                );
-
-                return;
-            }
-
+            const codigo = this.carreraSeleccionada;
+            this.guardandoDirector = true;
             botonGuardar.disabled = true;
-
-            carreras[indice] = {
-
-                ...carreras[indice],
-
-                directorId: directorId
-
-            };
-
-            localStorage.setItem(
-
-                this.clave,
-
-                JSON.stringify(carreras)
-
-            );
-
-            // Actualizar los datos sin recargar la página.
-            this.carreras = carreras;
-
-            this.usuarios = usuarios;
+            const actualizada = await Api.actualizar("/carreras/" + encodeURIComponent(codigo), { directorId });
+            this.carreras = this.carreras.map(carrera => carrera.codigo === codigo ? actualizada : carrera);
 
             this.modalDirector.hide();
 
@@ -631,18 +571,18 @@ const ListadoCarreras = {
 
             this.mostrarErrorModal(
 
-                "No fue posible guardar el nuevo director."
+                error.errores?.directorId || error.message
 
             );
 
         } finally {
-
+            this.guardandoDirector = false;
             botonGuardar.disabled = false;
         }
     },
 
     // Inicializar el listado.
-    iniciar() {
+    async iniciar() {
 
         const tabla = document.getElementById(
             "tabla-carreras"
@@ -676,7 +616,7 @@ const ListadoCarreras = {
                 elementoModal
             );
 
-            this.cargarDatos();
+            await this.cargarDatos();
 
             this.cargarFiltroEscuelas();
 
@@ -691,7 +631,7 @@ const ListadoCarreras = {
 
             this.mostrarMensaje(
 
-                "No fue posible cargar las carreras registradas.",
+                error.message,
 
                 "danger"
 

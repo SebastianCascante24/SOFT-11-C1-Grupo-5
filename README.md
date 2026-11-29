@@ -23,6 +23,86 @@ Centralizar en un sistema propio el registro, la validación y la consulta de lo
 - JavaScript (ES6+) sin frameworks ni librerías externas; scripts normales, sin módulos ni empaquetador.
 - Local Storage del navegador para guardar los datos y la sesión; el proyecto no tiene servidor ni base de datos.
 - Git y GitHub para el control de versiones.
+## Integración local de Usuarios, Escuelas y Carreras
+
+Con las dependencias instaladas, ejecutar `npm start` en `desarrollo-curricular-frontend` (puerto 3000).
+Para probar estos módulos con datos ficticios, ejecutar los siguientes comandos en PowerShell desde
+`desarrollo-curricular-api`.
+
+```powershell
+$env:PORT = '4000'
+$env:ORIGEN_FRONTEND = 'http://localhost:3000'
+$env:DEMO_LOCAL_CATALOGO = '1'
+npm start
+```
+
+El modo de demostración escucha en `127.0.0.1`. Permite probar las rutas de los tres módulos
+sin sesión de servidor. Fuera de ese modo, y siempre en producción, esas rutas responden con
+403 hasta que se integre la autenticación. El login anterior sigue leyendo las cuentas locales
+de demostración. Un usuario registrado en la API aún no puede iniciar sesión con esa cuenta.
+El perfil propio requiere que la sesión de prueba apunte al ID del registro en la API.
+
+### Activación e inactivación de usuarios
+
+En el listado administrativo, la columna Estado muestra si cada cuenta está activa.
+Las acciones Activar e Inactivar solicitan confirmación en un modal y actualizan la fila
+sin perder la búsqueda. La API admite `PUT /api/usuarios/:id/estado` con
+`{ "activo": true }` o `{ "activo": false }`. Responde `400` si falta el booleano o su
+tipo es incorrecto y `404` si no existe el usuario. La edición de perfil utiliza su ruta
+habitual. El cambio conserva el registro, su fecha de alta y las referencias existentes.
+
+- Si un administrador se inactiva a sí mismo, el modal identifica su propia cuenta.
+  Cuando el login haga efectiva la revocación, perderá su sesión. Si es el último
+  administrador activo, puede quedar el sistema sin quien reactive cuentas. Acordar
+  con Sebastián si se restringen esos casos o se define una recuperación administrativa.
+- Si se inactiva un director asignado, la escuela o carrera conserva su referencia.
+  La inactivación no reasigna directores. Acordar si se exige reasignación y si los
+  directores inactivos deben excluirse de nuevas asignaciones en ambos módulos.
+
+### Integración de la sesión de servidor
+
+- `passwordHash` usa `scrypt:<saltHex>:<hashHex>`. La sal se genera con 16 bytes aleatorios.
+  Para verificar, usar la cadena ASCII de 32 caracteres hexadecimales como sal de
+  `crypto.scrypt(password, saltHex, 64)`, con los parámetros predeterminados de Node.
+  Validar el formato y comparar los 64 bytes derivados contra los bytes decodificados
+  de `hashHex` con `crypto.timingSafeEqual`. Las respuestas omiten las credenciales.
+- En `src/app.js`, sustituir `permitirDemoLocal` por el middleware de sesión de Sebastián
+  en el montaje de `/api/usuarios` y en el segundo callback de `rutasRecursos.param('recurso', ...)`
+  para Escuelas y Carreras. En Recursos, conservar la validación de la colección antes de consultar
+  `req.config`. Retirar la excepción de demostración al habilitar el acceso real.
+- Resolver la sesión en el servidor y cargar el ID, rol y estado actuales del usuario antes de
+  ejecutar el controlador. Responder `401` para una sesión ausente, expirada o revocada, y
+  `403` para un usuario autenticado que carece del permiso. El cliente central ya redirige al login
+  ante `401` y muestra el error de `403`. Con cookies, mantener `credentials: 'include'`, limitar
+  CORS al origen autorizado y aplicar protección CSRF a las escrituras.
+- En `usuarios.routes.js`, exigir rol `admin` para listar y crear, consultar o editar a terceros
+  y cambiar roles. Proteger también `PUT /api/usuarios/:id/estado` con ese rol. En la
+  consulta propia, comparar el ID solicitado con el ID de la sesión. En
+  la edición propia, aceptar solo `nombre`, `telefono`, `correoPersonal`, `nacimiento`, `genero`
+  y `avatar`. Rechazar cambios de rol, estado o correo institucional desde ese flujo. Mantener
+  `GET /api/usuarios/directores` antes de `/:id`, conservar su proyección mínima y autorizarlo
+  según el acceso a los selectores y listados de Escuelas y Carreras.
+- En el callback de Recursos, aplicar la matriz acordada por colección y método. Confirmar qué
+  roles pueden leer y cuáles pueden crear, editar, cambiar director o eliminar, incluido el
+  alcance por escuela o carrera si el rol es territorial. Mantener las rutas de los cinco
+  catálogos con su contrato actual mientras se integra su propia política.
+- La persistencia de HU-10 y CP-11 se puede probar en modo local. Para cerrar CP-11 de extremo
+  a extremo, Sebastián debe hacer que el login rechace cuentas inactivas con el mismo mensaje
+  público que usa para credenciales inválidas, como exige HU-06. Al inactivar, debe revocar
+  las sesiones vigentes y exigir un nuevo inicio de sesión tras reactivar.
+- Antes de habilitar el acceso, probar llamadas HTTP directas con sesión ausente, expirada y
+  revocada, un usuario sin permisos, un administrador y un usuario sobre su propio perfil.
+  Incluir intentos de cambiar a otro usuario o elevar el rol y el ciclo de inactivación y reactivación.
+
+### Relaciones curriculares pendientes
+
+- `recursos.config.js` conserva `escuelas.director` por nombre y `carreras.escuelaCodigo` y
+  `carreras.directorId` como referencias. El diseño v2 plantea un ID para el director de escuela.
+  Acordar esa migración y el tratamiento de directores renombrados o con cambio de rol.
+- El controlador genérico ahora aplica `generarId` y `registrarFecha` al crear, ambos configurados
+  solo para Carreras. También comprueba los códigos y las relaciones de Escuelas y Carreras.
+  Cursos aún lee sus escuelas y carreras del almacenamiento local del navegador.
+
 ## Preparación
  
 No hay nada que instalar ni compilar.

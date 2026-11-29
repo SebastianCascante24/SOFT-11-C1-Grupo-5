@@ -11,6 +11,7 @@
 const Usuarios = {
     clave: "grupo5_usuarios",
 
+    // Lectura temporal para el login de demostración existente.
     obtenerTodos() {
         const datos = Almacenamiento.obtener(this.clave, []);
         return Array.isArray(datos) ? datos : [];
@@ -57,7 +58,6 @@ const Usuarios = {
 
     validar(datos) {
         const errores = {};
-        const usuarios = this.obtenerTodos();
         const formatoCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         // Validación de identificación.
@@ -69,13 +69,6 @@ const Usuarios = {
             errores["u-identificacion"] =
                 "La identificación debe tener entre 5 y 20 caracteres, usando letras, números o guiones.";
 
-        } else if (
-            usuarios.some(usuario =>
-                usuario.identificacion === datos.identificacion
-            )
-        ) {
-            errores["u-identificacion"] =
-                "Ya existe un usuario con esta identificación.";
         }
 
         // Validación del nombre.
@@ -127,14 +120,6 @@ const Usuarios = {
             errores["u-correo"] =
                 "Ingrese un correo válido.";
 
-        } else if (
-            usuarios.some(usuario =>
-                (usuario.correo || "").trim().toLowerCase() ===
-                datos.correo
-            )
-        ) {
-            errores["u-correo"] =
-                "Este correo ya está registrado.";
         }
 
         // Validación del correo personal.
@@ -153,14 +138,6 @@ const Usuarios = {
             errores["u-correo-personal"] =
                 "El correo personal debe ser diferente del institucional.";
 
-        } else if (
-            usuarios.some(usuario =>
-                (usuario.correoPersonal || "").trim().toLowerCase() ===
-                datos.correoPersonal
-            )
-        ) {
-            errores["u-correo-personal"] =
-                "Este correo personal ya está registrado.";
         }
 
         // Validación de la fecha de nacimiento.
@@ -202,28 +179,6 @@ const Usuarios = {
         }
 
         return errores;
-    },
-
-    registrar(datos) {
-        const usuarios = this.obtenerTodos();
-
-        // Nunca almacenar contraseñas en localStorage.
-        const nuevo = {
-            id: crypto.randomUUID(),
-            identificacion: datos.identificacion,
-            nombre: datos.nombre,
-            telefono: datos.telefono,
-            correo: datos.correo,
-            correoPersonal: datos.correoPersonal,
-            nacimiento: datos.nacimiento,
-            genero: datos.genero,
-            rol: datos.rol,
-            fechaRegistro: new Date().toISOString()
-        };
-
-        usuarios.push(nuevo);
-
-        return Almacenamiento.guardar(this.clave, usuarios);
     },
 
     limpiarErrores(formulario) {
@@ -338,9 +293,12 @@ const Usuarios = {
         formulario.addEventListener("input", limpiarCampo);
         formulario.addEventListener("change", limpiarCampo);
 
-        formulario.addEventListener("submit", evento => {
+        const boton = formulario.querySelector('[type="submit"]');
+        let guardando = false;
+        formulario.addEventListener("submit", async evento => {
             evento.preventDefault();
 
+            if (guardando) return;
             this.limpiarErrores(formulario);
 
             const obtenerValor = id =>
@@ -382,45 +340,22 @@ const Usuarios = {
                 return;
             }
 
+            guardando = true;
+            boton.disabled = true;
             try {
-                const registroExitoso = this.registrar(datos);
-
-                if (registroExitoso) {
-                    formulario.reset();
-
-                    this.limpiarErrores(formulario);
-
-                    this.mostrarMensaje(
-                        "El usuario se registró correctamente. Redirigiendo al listado...",
-                        "success"
-                    );
-
-                    // Evitar registros duplicados durante la redirección.
-                    formulario
-                        .querySelectorAll('button[type="submit"], input[type="submit"]')
-                        .forEach(boton => {
-                            boton.disabled = true;
-                        });
-
-                    // Redirigir al listado después del registro.
-                    setTimeout(() => {
-                        window.location.href = "listado.html";
-                    }, 1500);
-
-                } else {
-                    this.mostrarMensaje(
-                        "No se pudo guardar el registro. Intente nuevamente.",
-                        "danger"
-                    );
-                }
-
-            } catch (error) {
-                console.error("Error al registrar usuario:", error);
-
+                await Api.crear("/usuarios", datos);
+                formulario.reset();
                 this.mostrarMensaje(
-                    "Ocurrió un error al registrar el usuario.",
-                    "danger"
+                    "El usuario se registró correctamente. Redirigiendo al listado...",
+                    "success"
                 );
+                setTimeout(() => { window.location.href = "listado.html"; }, 1500);
+            } catch (error) {
+                guardando = false;
+                boton.disabled = false;
+                const erroresApi = Api.erroresFormulario(error, "u");
+                if (Object.keys(erroresApi).length) this.mostrarErrores(erroresApi);
+                else this.mostrarMensaje(error.message);
             }
         });
     }

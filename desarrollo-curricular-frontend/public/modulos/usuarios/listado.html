@@ -84,6 +84,7 @@
                                 <th scope="col">Género</th>
                                 <th scope="col">Rol</th>
                                 <th scope="col">Fecha de registro</th>
+                                <th scope="col">Estado</th>
                                 <th scope="col">Acciones</th>
                             </tr>
                         </thead>
@@ -100,10 +101,34 @@
 
     </main>
 
+    <div class="modal fade" id="modal-estado-usuario" tabindex="-1"
+         aria-labelledby="titulo-estado-usuario" aria-describedby="texto-estado-usuario">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="titulo-estado-usuario">Cambiar estado del usuario</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="texto-estado-usuario" class="mb-0"></p>
+                    <p id="error-estado-usuario" class="alert alert-danger mt-3 mb-0" role="alert" hidden></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="cancelar-estado-usuario" class="btn btn-secondary"
+                            data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" id="confirmar-estado-usuario" class="btn btn-primary">
+                        Confirmar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Dependencias compartidas -->
     <script src="../../bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="../../js/componentes/layout.js"></script>
     <script src="../../js/nucleo/almacenamiento.js"></script>
+    <script src="../../js/nucleo/api.js"></script>
     <script src="../../js/nucleo/enrutador.js"></script>
     <script src="../../js/nucleo/autenticacion.js"></script>
     <script src="../../js/utilidades/validadores.js"></script>

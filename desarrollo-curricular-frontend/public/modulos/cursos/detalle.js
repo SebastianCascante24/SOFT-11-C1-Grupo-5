@@ -2,15 +2,6 @@
 const parametros = new URLSearchParams(window.location.search);
 const idBuscado = parametros.get("id");
 
-function leerDatos(clave) {
-  try {
-    const datos = JSON.parse(localStorage.getItem(clave) || "[]");
-    return Array.isArray(datos) ? datos : [];
-  } catch {
-    return [];
-  }
-}
-
 function mostrar(valor) {
   if (valor === null || valor === undefined || valor === "") {
     return "No registrado";
@@ -38,32 +29,46 @@ function buscarNombre(registros, codigo) {
   return registro?.nombre ?? codigo;
 }
 
-const cursos = leerDatos("cenfotec.hu44.cursos");
-const escuelas = leerDatos("grupo5_escuelas");
-const carreras = leerDatos("grupo5_carreras");
-
-const curso = cursos.find(item =>
-  String(item.id ?? item.code ?? item.codigo) === String(idBuscado)
-);
-
 const botonEditar = document.getElementById("editar");
 const mensaje = document.getElementById("mensaje");
 
-if (!curso) {
-  if (mensaje) {
-    mensaje.textContent =
-      "No se encontró el curso. Verifique el enlace o el registro.";
+async function pedirLista(ruta) {
+  try {
+    const datos = await Api.obtener(ruta);
+    return Array.isArray(datos) ? datos : [];
+  } catch {
+    return [];
+  }
+}
+
+async function iniciar() {
+  let curso = null;
+
+  try {
+    if (idBuscado) curso = await Api.obtener(`/cursos/${encodeURIComponent(idBuscado)}`);
+    else throw Object.assign(new Error("Sin código"), { estado: 404 });
+  } catch (error) {
+    if (mensaje) {
+      mensaje.textContent = error.estado === 404
+        ? "No se encontró el curso. Verifique el enlace o el registro."
+        : error.message;
+    }
   }
 
-  if (botonEditar) {
-  botonEditar.disabled = false;
-  botonEditar.addEventListener("click", () => {
-    const codigo = curso.code ?? curso.codigo;
-    window.location.href =
-      `registro.html?id=${encodeURIComponent(codigo)}`;
-  });
-}
-} else {
+  if (!curso) {
+    if (botonEditar) {
+      // El curso no existe: impedir la edición.
+      botonEditar.disabled = true;
+      botonEditar.title = "No se puede editar un curso que no existe";
+    }
+    return;
+  }
+
+  const [escuelas, carreras] = await Promise.all([
+    pedirLista("/escuelas"),
+    pedirLista("/carreras")
+  ]);
+
   asignar("codigo", curso.code ?? curso.codigo);
   asignar("nombre", curso.name ?? curso.nombre);
   asignar(
@@ -116,22 +121,17 @@ if (!curso) {
     curso.longDescription ?? curso.descripcionCompleta ?? curso.descripcion
   );
 
-   if (botonEditar) {
-  if (curso && (curso.code || curso.codigo)) {
+
+  if (botonEditar) {
     // El curso existe: permitir editarlo.
     botonEditar.disabled = false;
     botonEditar.removeAttribute("title");
 
     botonEditar.addEventListener("click", () => {
-      const codigo = curso.code ?? curso.codigo;
-
       window.location.href =
-        `registro.html?id=${encodeURIComponent(codigo)}`;
+        `registro.html?id=${encodeURIComponent(curso.code)}`;
     });
-  } else {
-    // El curso no existe: impedir la edición.
-    botonEditar.disabled = true;
-    botonEditar.title = "No se puede editar un curso que no existe";
   }
 }
-}
+
+iniciar();

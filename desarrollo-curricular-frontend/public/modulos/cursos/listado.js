@@ -11,39 +11,33 @@ document.addEventListener("DOMContentLoaded", () => {
   const contador = document.getElementById("contador");
   const mensaje = document.getElementById("mensaje-listado");
 
-  function leerDatos(clave) {
+  // Datos traídos de la API
+  let cursos = [];
+  let cursos_normalizados = [];
+
+  async function cargarLista(ruta) {
     try {
-      const datos = JSON.parse(localStorage.getItem(clave) || "[]");
+      const datos = await Api.obtener(ruta);
       return Array.isArray(datos) ? datos : [];
-    } catch {
+    } catch (error) {
+      mensaje.textContent = `No se pudo cargar ${ruta}: ${error.message}`;
       return [];
     }
   }
-
-  const cursos = leerDatos("cenfotec.hu44.cursos");
-  
-const cursos_normalizados = cursos.map(curso => ({
-  ...curso,
-  codigo: curso.code,
-  nombre: curso.name,
-  modalidad: curso.modality,
-  estado: curso.status,
-  carreraCodigo: curso.career
-}));
-
-  const carreras = leerDatos("grupo5_carreras");
 
   function normalizar(valor) {
     return String(valor ?? "").trim().toLocaleLowerCase("es");
   }
 
   // HU-23: Cargar las carreras registradas.
-  carreras.forEach(carrera => {
-    const opcion = document.createElement("option");
-    opcion.value = carrera.codigo;
-    opcion.textContent = `${carrera.nombre} (${carrera.codigo})`;
-    filtroCarrera.appendChild(opcion);
-  });
+  function cargarFiltroCarreras(carreras) {
+    carreras.forEach(carrera => {
+      const opcion = document.createElement("option");
+      opcion.value = carrera.codigo;
+      opcion.textContent = `${carrera.nombre} (${carrera.codigo})`;
+      filtroCarrera.appendChild(opcion);
+    });
+  }
 
   function filtrarCursos() {
     const codigo = normalizar(filtroCodigo.value);
@@ -121,8 +115,7 @@ const cursos_normalizados = cursos.map(curso => ({
       const enlace = document.createElement("a");
 
       enlace.href =
-        "detalle.html?id=" +
-        encodeURIComponent(curso.id ?? curso.code ?? curso.codigo ?? "");
+        "detalle.html?id=" + encodeURIComponent(curso.codigo ?? "");
 
       enlace.textContent = "Ver detalle";
       enlace.className = "btn btn-secondary btn-sm";
@@ -156,5 +149,25 @@ const cursos_normalizados = cursos.map(curso => ({
     renderizarCursos();
   });
 
-  renderizarCursos();
+  async function iniciar() {
+    const [listaCursos, carreras] = await Promise.all([
+      cargarLista("/cursos"),
+      cargarLista("/carreras")
+    ]);
+
+    cursos = listaCursos;
+    cursos_normalizados = cursos.map(curso => ({
+      ...curso,
+      codigo: curso.code,
+      nombre: curso.name,
+      modalidad: curso.modality,
+      estado: curso.status,
+      carreraCodigo: curso.career
+    }));
+
+    cargarFiltroCarreras(carreras);
+    renderizarCursos();
+  }
+
+  iniciar();
 });

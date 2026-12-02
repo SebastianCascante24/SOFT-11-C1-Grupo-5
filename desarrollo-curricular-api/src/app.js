@@ -4,6 +4,7 @@ require('dotenv').config({ quiet: true });
 
 const express = require('express');
 const cors = require('cors');
+const rutasCursos = require('./routes/cursos.routes');
 const rutasRecursos = require('./routes/recursos.routes');
 const rutasUsuarios = require('./routes/usuarios.routes');
 
@@ -40,6 +41,7 @@ app.get('/api', (req, res) => {
 
 // agregar rutas aca (dejando esta generica de ultima)
 app.use('/api/usuarios', permitirDemoLocal, rutasUsuarios);
+app.use('/api/cursos', rutasCursos);
 
 // La validación registrada en recursos.routes.js asigna req.config primero.
 rutasRecursos.param('recurso', (req, res, next) => {

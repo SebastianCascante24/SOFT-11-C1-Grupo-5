@@ -1,98 +1,77 @@
 // HU-44 · Comportamiento y validación de registro de cursos.
-// En esta iteración se utiliza almacenamiento local del navegador, sin conexión a MongoDB.
+// Los datos se guardan y consultan mediante la API (js/nucleo/api.js).
 (() => {
   const form = document.getElementById("courseForm");
   const message = document.getElementById("globalMessage");
-  const draftKey = "cenfotec.hu44.cursos";
   const courseCode = document.getElementById("code");
   const courseName = document.getElementById("name");
 
   const get = (id) => document.getElementById(id);
   const value = (id) => get(id).value.trim();
 
-// CARGA DE ESCUELAS Y CARRERAS DESDE LOCALSTORAGE//
-
+// ==========================================
+// CARGA DE ESCUELAS, CARRERAS Y CATÁLOGOS DESDE LA API
+// ==========================================
 
 const schoolSelect = get("school");
 const careerSelect = get("career");
 
-function readLocalStorage(key) {
+// Datos traídos de la API
+let carrerasDisponibles = [];
+let cursosExistentes = [];
+
+// Pide una lista a la API. Si falla, avisa y devuelve una lista vacía.
+async function cargarLista(ruta) {
     try {
-        const data = JSON.parse(localStorage.getItem(key) || "[]");
-        return Array.isArray(data) ? data : [];
+        const datos = await Api.obtener(ruta);
+        return Array.isArray(datos) ? datos : [];
     } catch (error) {
-        console.error("Error leyendo " + key, error);
+        console.error("Error cargando " + ruta, error);
+        showMessage(`No se pudo cargar ${ruta}: ${error.message}`, "error");
         return [];
     }
 }
 
-// Cargar escuelas registradas
-function loadSchools() {
-  
-// ==========================================
-// CARGAR CATÁLOGOS DESDE LOCALSTORAGE
-// ==========================================
-
-function loadCatalogSelect(selectId, catalogId, placeholder) {
-    const select = get(selectId);
-
-    if (!select) return;
-
-    const registros = readLocalStorage(`catalogo_${catalogId}`);
-
+function llenarSelect(select, registros, placeholder, vacio) {
     select.innerHTML = "";
 
-    const defaultOption = document.createElement("option");
-    defaultOption.value = "";
-    defaultOption.textContent = placeholder;
+    const opcionInicial = document.createElement("option");
+    opcionInicial.value = "";
+    opcionInicial.textContent = registros.length === 0 ? vacio : placeholder;
+    select.appendChild(opcionInicial);
 
-    select.appendChild(defaultOption);
-
-    const registrosActivos = registros.filter(
-        registro => registro.activo !== false
-    );
-
-    registrosActivos.forEach(registro => {
+    registros.forEach(registro => {
         const option = document.createElement("option");
-
         option.value = registro.codigo;
         option.textContent = registro.nombre;
-
         select.appendChild(option);
     });
-
-    if (registrosActivos.length === 0) {
-        defaultOption.textContent = "No hay opciones registradas";
-    }
 }
 
-// Cargar cada catálogo
-loadCatalogSelect("sfia", "areas-sfia", "Seleccione un área SFIA");
+async function loadCatalogSelect(selectId, catalogId, placeholder) {
+    const select = get(selectId);
+    if (!select) return;
 
-loadCatalogSelect("topic", "tematicas", "Seleccione una temática");
+    const registros = await cargarLista(`/${catalogId}`);
+    llenarSelect(
+        select,
+        registros.filter(registro => registro.activo !== false),
+        placeholder,
+        "No hay opciones registradas"
+    );
+}
 
-loadCatalogSelect("complexity", "niveles-complejidad", "Seleccione un nivel");
+async function loadSchools() {
+    const escuelas = await cargarLista("/escuelas");
+    llenarSelect(
+        schoolSelect,
+        escuelas.filter(escuela => escuela.activo !== false),
+        "Seleccione una escuela",
+        "No hay escuelas registradas"
+    );
 
-loadCatalogSelect("certifier", "casas-certificadoras", "Seleccione una casa certificadora");
-
-    const schools = readLocalStorage("grupo5_escuelas");
-
-    schoolSelect.innerHTML =
-        '<option value="">Seleccione una escuela</option>';
-
-    schools.forEach(school => {
-        const option = document.createElement("option");
-
-        option.value = school.codigo;
-        option.textContent = school.nombre;
-
-        schoolSelect.appendChild(option);
-    });
-
-    if (schools.length === 0) {
-        schoolSelect.innerHTML =
-            '<option value="">No hay escuelas registradas</option>';
-    }
+    carrerasDisponibles = (await cargarLista("/carreras"))
+        .filter(carrera => carrera.activo !== false);
 
     loadCareers();
 }
@@ -100,13 +79,12 @@ loadCatalogSelect("certifier", "casas-certificadoras", "Seleccione una casa cert
 // Cargar carreras relacionadas con la escuela seleccionada
 function loadCareers() {
     const selectedSchool = schoolSelect.value;
-    const careers = readLocalStorage("grupo5_carreras");
 
     careerSelect.innerHTML =
         '<option value="">Seleccione una carrera</option>';
 
-    const filteredCareers = careers.filter(career =>
-        career.escuelaCodigo === selectedSchool
+    const filteredCareers = carrerasDisponibles.filter(career =>
+        String(career.escuelaCodigo) === selectedSchool
     );
 
     filteredCareers.forEach(career => {
@@ -139,8 +117,6 @@ schoolSelect.addEventListener("change", () => {
     updateProgress();
 });
 
-// Ejecutar la carga inicial
-loadSchools();
   function showMessage(text, type = "info") {
     const clase = { error: "alert-danger", success: "alert-success", info: "alert-info" }[type] || "alert-info";
     message.textContent = text;
@@ -214,12 +190,11 @@ loadSchools();
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,29}$/.test(v)) {
         error = "Use entre 2 y 30 caracteres: letras, números, punto, guion o guion bajo.";
       } else {
-        const saved = JSON.parse(localStorage.getItem(draftKey) || "[]");
-        const exists = saved.some(course =>
+        const exists = cursosExistentes.some(course =>
           String(course.code).toLowerCase() === v.toLowerCase() &&
-          course.code !== (get("editingCode")?.value || "")
+          String(course.code).toLowerCase() !== (get("editingCode")?.value || "").toLowerCase()
         );
-        if (exists) error = "El código ya existe en los registros locales.";
+        if (exists) error = "El código ya existe en los registros.";
       }
     }
     if (!error && id === "name" && v.length > 0 && (v.length < 3 || v.length > 150)) {
@@ -323,51 +298,61 @@ function collectCourse(status) {
 }
 
    
-function save(status) {
+let guardando = false;
+
+async function save(status) {
+  if (guardando) return;
+
   const valid = validate(status === "Borrador" ? "draft" : "submit");
   if (!valid) return;
 
   const course = collectCourse(status);
-  const courses = JSON.parse(localStorage.getItem(draftKey) || "[]");
-
   const originalCode = get("editingCode").value.trim();
 
-  const existingIndex = courses.findIndex(c =>
-    String(c.code).toLowerCase() ===
-    (originalCode || course.code).toLowerCase()
+  guardando = true;
+  const botones = form.querySelectorAll("button");
+  botones.forEach(boton => { boton.disabled = true; });
+
+  try {
+    const guardado = originalCode
+      ? await Api.actualizar(`/cursos/${encodeURIComponent(originalCode)}`, course)
+      : await Api.crear("/cursos", course);
+
+    // Recordar el código (puede haber cambiado) y refrescar la lista usada para validar duplicados.
+    get("editingCode").value = guardado.code;
+    cursosExistentes = await cargarLista("/cursos");
+
+    if (status === "Borrador") {
+      showMessage(
+        `Borrador del curso "${guardado.name}" guardado correctamente.`,
+        "success"
+      );
+    } else {
+      showMessage(
+        `El curso "${guardado.name}" se guardó con estado "Pendiente de revisión".`,
+        "success"
+      );
+    }
+  } catch (error) {
+    mostrarErrorApi(error);
+  } finally {
+    guardando = false;
+    botones.forEach(boton => { boton.disabled = false; });
+  }
+}
+
+// Muestra el error de la API, marcando los campos que indique.
+function mostrarErrorApi(error) {
+  const errores = error.errores || {};
+  Object.entries(errores).forEach(([campo, texto]) => {
+    if (get(campo)) setError(campo, texto);
+  });
+  showMessage(
+    error.estado === 404
+      ? "No se encontró el curso original. No se guardaron los cambios."
+      : error.message,
+    "error"
   );
-
-  if (existingIndex >= 0) {
-    courses[existingIndex] = {
-      ...courses[existingIndex],
-      ...course
-    };
-  } else if (originalCode) {
-    showMessage(
-      "No se encontró el curso original. No se guardaron los cambios.",
-      "error"
-    );
-    return;
-  } else {
-    courses.push(course);
-  }
-
-  localStorage.setItem(draftKey, JSON.stringify(courses));
-
-  // Recordar el nuevo código si fue modificado.
-  get("editingCode").value = course.code;
-
-  if (status === "Borrador") {
-    showMessage(
-      `Borrador del curso "${course.name}" guardado correctamente.`,
-      "success"
-    );
-  } else {
-    showMessage(
-      `El curso "${course.name}" se guardó con estado "Pendiente de revisión".`,
-      "success"
-    );
-  }
 }
 
 
@@ -473,20 +458,22 @@ function updateProgress() {
   });
 
   
-function cargarCursoParaEditar() {
+async function cargarCursoParaEditar() {
   const parametros = new URLSearchParams(window.location.search);
   const codigoBuscado = parametros.get("id");
 
   if (!codigoBuscado) return;
 
-  const cursos = JSON.parse(localStorage.getItem(draftKey) || "[]");
-
-  const curso = cursos.find(c =>
-    String(c.id ?? c.code).toLowerCase() === codigoBuscado.toLowerCase()
-  );
-
-  if (!curso) {
-    showMessage("No se encontró el curso que desea editar.", "error");
+  let curso;
+  try {
+    curso = await Api.obtener(`/cursos/${encodeURIComponent(codigoBuscado)}`);
+  } catch (error) {
+    showMessage(
+      error.estado === 404
+        ? "No se encontró el curso que desea editar."
+        : error.message,
+      "error"
+    );
     return;
   }
 
@@ -504,7 +491,7 @@ function cargarCursoParaEditar() {
     }
   });
 
-    // Restaurar primero la escuela.
+  // Restaurar primero la escuela.
   schoolSelect.value = curso.school ?? "";
 
   // Actualizar las carreras disponibles para esa escuela.
@@ -519,10 +506,24 @@ function cargarCursoParaEditar() {
   updateProgress();
 }
 
-  // Inicialización: los catálogos son ejemplos para maquetación; deberán conectarse a los catálogos reales.
+  // Inicialización: los selects y la lista de cursos vienen de la API.
   updateTotal();
   updateConditionalFields();
   updateCounters();
   updateProgress();
-  cargarCursoParaEditar();
+
+  (async () => {
+    await Promise.all([
+      loadSchools(),
+      loadCatalogSelect("sfia", "areas-sfia", "Seleccione un área SFIA"),
+      loadCatalogSelect("topic", "tematicas", "Seleccione una temática"),
+      loadCatalogSelect("complexity", "niveles-complejidad", "Seleccione un nivel"),
+      loadCatalogSelect("certifier", "casas-certificadoras", "Seleccione una casa certificadora"),
+      cargarLista("/cursos").then(lista => { cursosExistentes = lista; })
+    ]);
+
+    // Los selects deben estar llenos antes de restaurar los valores del curso.
+    await cargarCursoParaEditar();
+    updateProgress();
+  })();
 })();

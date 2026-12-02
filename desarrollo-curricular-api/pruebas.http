@@ -1,3 +1,29 @@
 @api = http://localhost:4000/api
 
 GET {{api}}
+
+### Cursos: listar
+GET {{api}}/cursos
+
+### Cursos: buscar por código
+GET {{api}}/cursos/SOFT-11
+
+### Cursos: crear borrador
+POST {{api}}/cursos
+Content-Type: application/json
+
+{
+  "school": "ESC1",
+  "code": "SOFT-11",
+  "name": "Proyecto Integrador",
+  "status": "Borrador"
+}
+
+### Cursos: modificar
+PUT {{api}}/cursos/SOFT-11
+Content-Type: application/json
+
+{
+  "name": "Proyecto Integrador II",
+  "status": "Borrador"
+}

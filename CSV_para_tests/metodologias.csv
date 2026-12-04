@@ -1,16 +1,16 @@
-codigo,nombre
-1,Microsoft
-2,Amazon Web Services
-3,Google Cloud
-4,Cisco
-5,CompTIA
-6,Oracle
-7,IBM
-8,Red Hat
-9,Adobe
-10,Salesforce
-11,Project Management Institute
-12,PeopleCert
-13,ISACA
-14,EC-Council
-15,ISC2
+codigo,nombre,descripcion
+1,Aprendizaje basado en proyectos,Aprendizaje mediante el desarrollo de proyectos que resuelven problemas o necesidades reales.
+2,Aprendizaje basado en problemas,Construcción de conocimientos a partir del análisis y resolución de problemas.
+3,Aprendizaje colaborativo,Desarrollo de conocimientos mediante el trabajo conjunto y el intercambio de ideas.
+4,Aprendizaje autónomo,Adquisición de conocimientos mediante la planificación y gestión individual del aprendizaje.
+5,Aprendizaje invertido,Estudio de contenidos antes de clase y utilización del tiempo presencial para actividades prácticas.
+6,Aprendizaje basado en retos,Resolución de desafíos reales mediante investigación y aplicación de conocimientos.
+7,Aprendizaje experiencial,Adquisición de conocimientos mediante la práctica y reflexión sobre experiencias.
+8,Aprendizaje por descubrimiento,Construcción de conocimientos mediante exploración experimentación e investigación.
+9,Aprendizaje gamificado,Incorporación de elementos de juego para motivar y facilitar el aprendizaje.
+10,Estudio de casos,Análisis de situaciones concretas para desarrollar habilidades de razonamiento y toma de decisiones.
+11,Aprendizaje entre pares,Intercambio de conocimientos y retroalimentación entre estudiantes.
+12,Aprendizaje basado en investigación,Desarrollo de conocimientos mediante la formulación de preguntas y búsqueda de evidencia.
+13,Simulación,Representación de situaciones reales para practicar habilidades en entornos controlados.
+14,Aprendizaje práctico,Adquisición de conocimientos mediante ejercicios y actividades de aplicación directa.
+15,Microaprendizaje,Adquisición de conocimientos mediante contenidos breves y enfocados en objetivos específicos.

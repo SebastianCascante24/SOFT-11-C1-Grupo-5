@@ -4,6 +4,7 @@ require('dotenv').config({ quiet: true });
 
 const express = require('express');
 const cors = require('cors');
+const conectarDB = require('./db');
 const session = require('express-session');
 const rutasAuth = require('./routes/auth.routes');
 const rutasCursos = require('./routes/cursos.routes');
@@ -50,7 +51,18 @@ app.use('/api', rutasRecursos);
 // Si la ruta no existe
 app.use('/api', (req, res) => res.status(404).json({ mensaje: 'Ruta no encontrada' }));
 
-const puerto = process.env.PORT || 4000;
-app.listen(puerto, () => {
-    console.log(`API en http://localhost:${puerto}`);
-});
+async function iniciar() {
+    try {
+        await conectarDB();
+    } catch (error) {
+        console.error('No se pudo conectar con MongoDB:', error.message);
+        process.exit(1);
+    }
+
+    const puerto = process.env.PORT || 4000;
+    app.listen(puerto, () => {
+        console.log(`API en http://localhost:${puerto}`);
+    });
+}
+
+iniciar();

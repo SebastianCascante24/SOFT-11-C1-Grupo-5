@@ -7,6 +7,7 @@ const Login = (function () {
     let errorGeneral = null;
     let campoUsuario = null;
     let campoContrasena = null;
+    let botonIniciar = null;
 
     function validarObligatorio(campo, mensaje) {
         if (Validadores.estaVacio(campo.value)) {
@@ -29,7 +30,7 @@ const Login = (function () {
         campoUsuario.focus();
     }
 
-    function manejarEnvio(evento) {
+    async function manejarEnvio(evento) {
         evento.preventDefault();
         Notificacion.limpiarErrorGeneral(errorGeneral);
 
@@ -45,21 +46,15 @@ const Login = (function () {
             return;
         }
 
-        const identificador = campoUsuario.value.trim().toLowerCase();
-        const usuario = buscarUsuarioRegistrado(identificador);
-
-        if (!usuario) {
-            mostrarFalloLogin('Usuario o contraseña incorrectos.');
-            return;
-        }
-
-        if (usuario.activo === false) {
-            mostrarFalloLogin('Su usuario está inactivo. Contacte al administrador.');
-            return;
-        }
-
-        if (!Autenticacion.iniciarSesion(usuario)) {
-            mostrarFalloLogin('No se pudo iniciar la sesión. Intente de nuevo.');
+        botonIniciar.disabled = true;
+        try {
+            await Autenticacion.iniciarSesion(
+                campoUsuario.value.trim().toLowerCase(),
+                campoContrasena.value
+            );
+        } catch (error) {
+            botonIniciar.disabled = false;
+            mostrarFalloLogin(error.message);   // la API ya manda el mensaje listo para mostrar
             return;
         }
 
@@ -80,6 +75,7 @@ const Login = (function () {
         errorGeneral = document.getElementById('login-error-general');
         campoUsuario = document.getElementById('login-usuario');
         campoContrasena = document.getElementById('login-contrasena');
+        botonIniciar = document.getElementById('login-boton-iniciar');
 
         formulario.addEventListener('submit', manejarEnvio);
         [campoUsuario, campoContrasena].forEach((campo) => {
@@ -93,10 +89,9 @@ const Login = (function () {
 
 document.addEventListener('DOMContentLoaded', () => {
     if (
-        typeof Almacenamiento !== 'undefined' &&
+        typeof Api !== 'undefined' &&
         typeof Validadores !== 'undefined' &&
         typeof Notificacion !== 'undefined' &&
-        typeof Usuarios !== 'undefined' &&
         typeof Autenticacion !== 'undefined'
     ) {
         Login.iniciar();

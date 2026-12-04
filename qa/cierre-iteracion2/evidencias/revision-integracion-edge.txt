@@ -1,0 +1,19 @@
+PASS MongoDB y seed idempotente: nueve colecciones, catorce documentos, modelos y relaciones BSON
+PASS Login real de cinco roles, cookie HttpOnly, perfil del titular y permisos administrativos
+PASS Perfil propio, avatar, restricciones de escritura y aislamiento entre usuarios
+PASS Cambios de rol efectivos durante una sesión existente
+PASS Inicio inválido, inactivación, reactivación, revocación de cookie previa y logout
+PASS Escuelas y Carreras con Mongoose: director por ID, bajas lógicas, historia y persistencia
+PASS Regresión de cursos y catálogos, origen no permitido y ausencia de datos de sesión en caché
+PASS Diseño CP-01 a CP-08 / Excel CP-01, 02, 09 y 10: registro, validación, duplicados y edición
+PASS Diseño CP-11 a CP-19 / Excel CP-15 a CP-22 y CP-24: límites, duplicados, directores, edición y bajas
+PASS Navegador: sesión real, listado de Usuarios, perfil y avatar tras recargar, salida y redirección
+PASS Navegador: dirección consulta Escuelas y Carreras, perfil propio y menú sin gestión de Usuarios
+PASS QA-11 API: reactivación, identidad histórica, escuela inactiva y permiso de escritura
+PASS QA-12 navegador: estilo uniforme a escritorio y móvil, modales y estado tras recarga
+PASS QA-13 navegador: español/inglés, persistencia, datos intactos y mensajes
+Navegador: 158.0.4370.45
+PASS HU-06/08: último administrador protegido, dos cambios paralelos y sesión actualizada
+PASS Navegador: alertas Bootstrap, rol protegido, acciones horizontales y registro oculto tras quitar permisos
+PASS Diseño CP-29: al detener MongoDB la API informa el fallo y no confirma el guardado
+TOTAL aprobados=17 fallidos=0

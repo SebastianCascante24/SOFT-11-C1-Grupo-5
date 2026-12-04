@@ -1,0 +1,5 @@
+PASS MongoDB aislado: primer seed, Demostración inicializada. Insertados: 14. Existentes conservados: 0.
+PASS cinco roles activos, incluida administración; hashes distintos y verificados con contraseña correcta e incorrecta
+PASS relaciones director/escuela/carrera, dos cursos y cinco catálogos
+PASS segunda ejecución sin duplicados ni cambios en usuarios, hashes, edición existente o registro ajeno
+PASS rechazo seguro de administrador inactivo, colisión por correo, contraseña débil y nombre sin sufijo _demo

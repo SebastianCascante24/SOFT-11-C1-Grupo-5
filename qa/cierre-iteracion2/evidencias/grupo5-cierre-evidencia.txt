@@ -1,0 +1,16 @@
+PASS HTTP usuarios: alta, validaciones, duplicados, listado, lectura, proyecciones y scrypt
+PASS HTTP usuarios: editar identificacion, rol, campos de perfil, avatar y ciclo de estado
+PASS HTTP escuelas: alta, campos, duplicados, edicion y seleccion inequívoca de homonimos
+PASS HTTP bajas: carrera activa bloquea escuela, baja conserva registros y referencias
+PASS HTTP Cursos: borrador, detalle, edición, relaciones inactivas/cruzadas y dependencias activas
+PASS HTTP Catalogos: conserva alta, listado, edición y DELETE
+PASS HTTP compatibilidad: nombre de director histórico y curso inactivo preservados
+PASS HTTP concurrencia: la baja y una nueva asociación no pueden completarse ambas
+PASS Navegador Escuelas: alta por formulario, homónimos separados, teclado, cancelar y confirmar baja
+PASS Navegador Carreras: selección activa, filtro de escuela, modal de director y baja
+PASS Navegador Usuarios: edicion administrativa, perfil propio simulado, cambio de avatar y estado
+PASS Navegador control local: registro administrativo, perfil propio con sesión simulada y perfil ajeno restringido
+PASS Navegador Cursos y Catálogos: carga API, exclusión de inactivas y páginas sin errores JS
+PASS Navegador accesibilidad visual: 8 vistas a 390 px y 1280 px, formularios, tipografía y contraste
+Navegador 158.0.8127.89
+TOTAL pass=14 fail=0

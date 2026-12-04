@@ -78,7 +78,7 @@ const ListadoEscuelas = {
 
         const celda = fila.insertCell();
 
-        celda.colSpan = 4;
+        celda.colSpan = 5;
 
         celda.className =
             "text-center text-secondary py-4";
@@ -114,6 +114,9 @@ const ListadoEscuelas = {
 
         });
 
+        const indicador = EstadoCurricular.indicador(escuela);
+        fila.insertCell().append(indicador);
+
         // Acciones disponibles.
         const celdaAcciones = fila.insertCell();
 
@@ -138,7 +141,13 @@ const ListadoEscuelas = {
 
         );
 
-        celdaAcciones.append(enlaceModificar);
+        const acciones = document.createElement("div");
+        acciones.className = "d-flex flex-wrap gap-2";
+        acciones.append(enlaceModificar);
+        if (escuela.activo !== false) {
+            acciones.append(EstadoCurricular.botonDesactivar("escuelas", escuela, indicador));
+        }
+        celdaAcciones.append(acciones);
     },
 
     // Mostrar las escuelas en la tabla.

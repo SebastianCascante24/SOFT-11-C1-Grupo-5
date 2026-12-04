@@ -1,4 +1,5 @@
 const almacen = require('../data/almacen');
+const encolarOperacionCurricular = require('../data/operaciones-curriculares');
 
 // Coleccion (archivo) donde se guardan los cursos
 const COLECCION = 'cursos';
@@ -25,6 +26,24 @@ function manejar(funcion) {
             res.status(500).json({ mensaje: 'Error interno del servidor' });
         });
     };
+}
+
+async function validarRelaciones(curso, anterior) {
+    const errores = {};
+    const cambiaEscuela = curso.school !== anterior?.school;
+    const cambiaCarrera = curso.career !== anterior?.career;
+
+    if ((!anterior || cambiaEscuela || (cambiaCarrera && curso.career)) && curso.school) {
+        const escuela = await almacen.buscar('escuelas', 'codigo', curso.school);
+        if (!escuela || escuela.activo === false) errores.school = 'Seleccione una escuela activa.';
+    }
+    if (curso.career && (!anterior || cambiaEscuela || cambiaCarrera)) {
+        const carrera = await almacen.buscar('carreras', 'codigo', curso.career);
+        if (!carrera || carrera.activo === false || carrera.escuelaCodigo !== curso.school) {
+            errores.career = 'Seleccione una carrera activa de la escuela indicada.';
+        }
+    }
+    return errores;
 }
 
 function texto(valor) {
@@ -168,7 +187,7 @@ const buscar = manejar(async (req, res) => {
     res.json(curso);
 });
 
-const crear = manejar(async (req, res) => {
+const crear = manejar((req, res) => encolarOperacionCurricular(async () => {
     const cuerpo = req.body || {};
     const estado = cuerpo.status ?? ESTADO_BORRADOR;
     if (!ESTADOS_FORMULARIO.includes(estado)) {
@@ -178,6 +197,8 @@ const crear = manejar(async (req, res) => {
     const curso = prepararCurso(cuerpo);
     const errores = validar(curso, estado);
     if (errores) return respuestaInvalida(res, errores);
+    const erroresRelacion = await validarRelaciones(curso);
+    if (Object.keys(erroresRelacion).length) return respuestaInvalida(res, erroresRelacion);
 
     if (await buscarPorCodigo(curso.code)) {
         return res.status(409).json({
@@ -190,9 +211,9 @@ const crear = manejar(async (req, res) => {
     const registro = { ...curso, status: estado, createdAt: ahora, updatedAt: ahora };
     await almacen.crear(COLECCION, registro);
     res.status(201).json(registro);
-});
+}));
 
-const actualizar = manejar(async (req, res) => {
+const actualizar = manejar((req, res) => encolarOperacionCurricular(async () => {
     const existente = await buscarPorCodigo(req.params.codigo);
     if (!existente) return res.status(404).json({ mensaje: 'Curso no encontrado' });
 
@@ -205,6 +226,8 @@ const actualizar = manejar(async (req, res) => {
     const curso = prepararCurso({ ...existente, ...cuerpo });
     const errores = validar(curso, estado);
     if (errores) return respuestaInvalida(res, errores);
+    const erroresRelacion = await validarRelaciones(curso, existente);
+    if (Object.keys(erroresRelacion).length) return respuestaInvalida(res, erroresRelacion);
 
     // Si cambio el codigo, no puede chocar con el de otro curso
     if (curso.code.toLowerCase() !== String(existente.code).toLowerCase()) {
@@ -230,6 +253,6 @@ const actualizar = manejar(async (req, res) => {
         await almacen.eliminar(COLECCION, 'code', existente.code);
     }
     res.json(registro);
-});
+}));
 
 module.exports = { listar, buscar, crear, actualizar };

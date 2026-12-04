@@ -126,6 +126,10 @@ const EditarUsuario = {
 
         const errores = {};
 
+        if (!/^[A-Za-z0-9-]{5,20}$/.test(datos.identificacion)) {
+            errores["editar-identificacion"] = "Ingrese de 5 a 20 letras, números o guiones.";
+        }
+
         // Validación del nombre completo.
         if (!datos.nombre) {
 
@@ -252,6 +256,7 @@ const EditarUsuario = {
         botonGuardar.disabled = false;
 
         // Cargar los datos existentes.
+        document.getElementById("editar-identificacion").value = usuario.identificacion || "";
         document.getElementById("editar-nombre").value =
             usuario.nombre || "";
 
@@ -323,6 +328,8 @@ const EditarUsuario = {
             }
 
             const datos = {
+
+                identificacion: document.getElementById("editar-identificacion").value.trim(),
 
                 nombre: document.getElementById("editar-nombre")
                     .value.trim(),

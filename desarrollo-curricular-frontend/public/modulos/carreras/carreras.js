@@ -20,7 +20,7 @@ const Carreras = {
     // Obtener usuarios con rol de director.
     obtenerDirectores() {
 
-        return this.directores;
+        return this.directores.filter(usuario => usuario.activo !== false);
     },
 
     // Agregar opciones a un selector.
@@ -97,11 +97,11 @@ const Carreras = {
     },
 
     // Validar la información de la carrera.
-    validar(carrera, modoEdicion) {
+    validar(carrera, anterior) {
 
         const errores = {};
 
-        const escuelas = this.escuelas;
+        const escuelas = this.escuelas.filter(escuela => escuela.activo !== false);
 
         const directores = this.obtenerDirectores();
 
@@ -118,7 +118,7 @@ const Carreras = {
 
         } else if (
 
-            !modoEdicion &&
+            !anterior &&
 
             !/^[A-Z0-9-]+$/.test(carrera.codigo)
 
@@ -149,6 +149,7 @@ const Carreras = {
 
         } else if (
 
+            carrera.escuelaCodigo !== anterior?.escuelaCodigo &&
             !escuelas.some(escuela =>
 
                 String(escuela.codigo) ===
@@ -170,6 +171,7 @@ const Carreras = {
 
         } else if (
 
+            carrera.directorId !== anterior?.directorId &&
             !directores.some(usuario =>
 
                 String(usuario.id) ===
@@ -296,52 +298,27 @@ const Carreras = {
                 Api.obtener("/escuelas"), Api.obtener("/usuarios/directores")
             ]);
 
-            const escuelas = this.escuelas;
-
-            const directores = this.obtenerDirectores();
-
-            this.opciones(
-
-                campos.escuela.input,
-
-                escuelas,
-
-                escuela => escuela.codigo,
-
-                escuela =>
-                    escuela.nombre +
-                    " (" + escuela.codigo + ")"
-
-            );
-
-            this.opciones(
-
-                campos.director.input,
-
-                directores,
-
-                usuario => usuario.id,
-
-                usuario =>
-
-                    usuario.nombre +
-
-                    (usuario.correo
-                        ? " — " + usuario.correo
-                        : "")
-
-            );
-
-            // Configurar el modo de edición.
             if (modoEdicion) {
-
                 carreraOriginal = await Api.obtener("/carreras/" + encodeURIComponent(codigoEditar));
+            }
+            const escuelas = this.escuelas.filter(escuela => escuela.activo !== false);
+            const directores = this.obtenerDirectores();
+            this.opciones(campos.escuela.input, escuelas, escuela => escuela.codigo,
+                escuela => `${escuela.nombre} (${escuela.codigo})`);
+            this.opciones(campos.director.input, directores, usuario => usuario.id, usuario => {
+                const homonimo = directores.some(otro => otro.id !== usuario.id && otro.nombre === usuario.nombre);
+                return homonimo ? `${usuario.nombre} (${usuario.id})` : usuario.nombre;
+            });
 
-                if (!carreraOriginal) {
-
-                    throw new Error(
-                        "No se encontró la carrera seleccionada."
-                    );
+            if (modoEdicion) {
+                const { escuelaCodigo, directorId, director } = carreraOriginal;
+                if (escuelaCodigo && !escuelas.some(escuela => escuela.codigo === escuelaCodigo)) {
+                    const escuela = this.escuelas.find(item => item.codigo === escuelaCodigo);
+                    campos.escuela.input.add(new Option(`${escuela?.nombre || escuelaCodigo} (asociaci?n actual)`, escuelaCodigo));
+                }
+                if (directorId && !directores.some(usuario => String(usuario.id) === String(directorId))) {
+                    const usuario = this.directores.find(item => String(item.id) === String(directorId));
+                    campos.director.input.add(new Option(`${usuario?.nombre || director || "Director no disponible"} (asignaci?n actual)`, directorId));
                 }
 
                 titulo.textContent = "Modificar carrera";
@@ -490,7 +467,7 @@ const Carreras = {
             try {
                 const errores = this.validar(
 
-                    carrera, modoEdicion
+                    carrera, carreraOriginal
 
                 );
 

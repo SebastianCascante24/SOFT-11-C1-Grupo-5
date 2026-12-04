@@ -1,0 +1,25 @@
+PASS HTTP usuarios: alta, validaciones, duplicados, listado, lectura, proyecciones y scrypt
+PASS HTTP usuarios: editar identificacion, rol, campos de perfil, avatar y ciclo de estado
+PASS HTTP escuelas: alta, campos, duplicados, edicion y seleccion inequívoca de homonimos
+PASS HTTP bajas: carrera activa bloquea escuela, baja conserva registros y referencias
+PASS HTTP Cursos: borrador, detalle, edición, relaciones inactivas/cruzadas y dependencias activas
+PASS HTTP Catalogos: conserva alta, listado, edición y DELETE
+PASS HTTP compatibilidad: nombre de director histórico y curso inactivo preservados
+PASS HTTP concurrencia: la baja y una nueva asociación no pueden completarse ambas
+PASS D-CP-04 / E-CP-02: rechaza correos iguales tras normalizar
+PASS D-CP-05 / E-CP-02: rechaza fechas inexistentes, futuras y menores de edad
+PASS D-CP-06 / E-CP-02 / E-CP-10: rol ausente, inválido y edición rechazada
+PASS E-CP-02 / E-CP-10: fronteras de identificación, nombre, correo, teléfono y contraseña
+PASS D-CP-13 / D-CP-17 / E-CP-15 / E-CP-19: vacíos y fronteras curriculares
+PASS E-CP-12: asigna un rol a un registro previo sin rol
+PASS D-CP-28: rechaza código repetido en cada uno de los cinco catálogos
+PASS Navegador Escuelas: alta por formulario, homónimos separados, teclado, cancelar y confirmar baja
+PASS Navegador Carreras: selección activa, filtro de escuela, modal de director y baja
+PASS Navegador Usuarios: edicion administrativa, perfil propio simulado, cambio de avatar y estado
+PASS Navegador control local: registro administrativo, perfil propio con sesión simulada y perfil ajeno restringido
+PASS Navegador Cursos y Catálogos: carga API, exclusión de inactivas y páginas sin errores JS
+PASS Navegador accesibilidad visual: 8 vistas a 390 px y 1280 px, formularios, tipografía y contraste
+PASS D-HU-04 / D-HU-11 / D-HU-15: búsquedas sin coincidencias y recuperación de filas
+PASS E-CP-73/74/82: consola, recursos, enlaces, etiquetas, formularios, diálogos, teclado
+Navegador 158.0.4370.45
+TOTAL pass=23 fail=0

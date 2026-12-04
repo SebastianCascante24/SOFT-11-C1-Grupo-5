@@ -261,6 +261,13 @@ const Usuarios = {
 
         if (!formulario) return;
 
+        const puedeRegistrar = () => Autenticacion.obtenerSesion()?.rol === "admin";
+        if (!puedeRegistrar()) {
+            for (const control of formulario.elements) control.disabled = true;
+            this.mostrarMensaje("El registro de usuarios requiere un perfil de administrador.");
+            return;
+        }
+
         // Desactivar mensajes nativos del navegador.
         formulario.noValidate = true;
 
@@ -299,6 +306,10 @@ const Usuarios = {
             evento.preventDefault();
 
             if (guardando) return;
+            if (!puedeRegistrar()) {
+                this.mostrarMensaje("El registro de usuarios requiere un perfil de administrador.");
+                return;
+            }
             this.limpiarErrores(formulario);
 
             const obtenerValor = id =>

@@ -19,6 +19,8 @@ const careerSelect = get("career");
 // Datos traídos de la API
 let carrerasDisponibles = [];
 let cursosExistentes = [];
+let escuelasRegistradas = [];
+let carrerasRegistradas = [];
 
 // Pide una lista a la API. Si falla, avisa y devuelve una lista vacía.
 async function cargarLista(ruta) {
@@ -62,16 +64,16 @@ async function loadCatalogSelect(selectId, catalogId, placeholder) {
 }
 
 async function loadSchools() {
-    const escuelas = await cargarLista("/escuelas");
+    escuelasRegistradas = await cargarLista("/escuelas");
     llenarSelect(
         schoolSelect,
-        escuelas.filter(escuela => escuela.activo !== false),
+        escuelasRegistradas.filter(escuela => escuela.activo !== false),
         "Seleccione una escuela",
         "No hay escuelas registradas"
     );
 
-    carrerasDisponibles = (await cargarLista("/carreras"))
-        .filter(carrera => carrera.activo !== false);
+    carrerasRegistradas = await cargarLista("/carreras");
+    carrerasDisponibles = carrerasRegistradas.filter(carrera => carrera.activo !== false);
 
     loadCareers();
 }
@@ -109,6 +111,7 @@ function loadCareers() {
 
 // Actualizar las carreras cuando cambia la escuela
 schoolSelect.addEventListener("change", () => {
+    schoolSelect.querySelector("[data-historica]")?.remove();
     loadCareers();
 
     setError("school", "");
@@ -116,6 +119,17 @@ schoolSelect.addEventListener("change", () => {
 
     updateProgress();
 });
+
+function restaurarAsociacion(select, registros, codigo) {
+    if (!codigo) return;
+    if (!Array.from(select.options).some(opcion => opcion.value === codigo)) {
+        const registro = registros.find(item => item.codigo === codigo);
+        const opcion = new Option(`${registro?.nombre || codigo} (asociación actual)`, codigo);
+        opcion.dataset.historica = "";
+        select.add(opcion);
+    }
+    select.value = codigo;
+}
 
   function showMessage(text, type = "info") {
     const clase = { error: "alert-danger", success: "alert-success", info: "alert-info" }[type] || "alert-info";
@@ -492,13 +506,14 @@ async function cargarCursoParaEditar() {
   });
 
   // Restaurar primero la escuela.
-  schoolSelect.value = curso.school ?? "";
+  restaurarAsociacion(schoolSelect, escuelasRegistradas, curso.school);
 
   // Actualizar las carreras disponibles para esa escuela.
   loadCareers();
 
   // Restaurar la carrera del curso.
-  careerSelect.value = curso.career ?? "";
+  restaurarAsociacion(careerSelect, carrerasRegistradas, curso.career);
+  if (curso.career) careerSelect.disabled = false;
 
   updateTotal();
   updateConditionalFields();

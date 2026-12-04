@@ -91,82 +91,23 @@ const Escuelas = {
     },
 
     // Cargar directores en el selector.
-    cargarDirectores(directorActual = "") {
-
-        const selector = document.getElementById(
-            "directorEscuela"
-        );
-
-        selector.replaceChildren();
-
-        const opcionInicial = document.createElement(
-            "option"
-        );
-
-        opcionInicial.value = "";
-
-        opcionInicial.textContent =
-            "Seleccione un director";
-
-        selector.append(opcionInicial);
-
+    cargarDirectores(escuela = null) {
+        const selector = document.getElementById("directorEscuela");
         const directores = this.obtenerDirectores();
+        const directorId = String(escuela?.directorId ?? "");
+        const conservar = Boolean(escuela) && !directores.some(usuario => String(usuario.id) === directorId);
+        selector.replaceChildren(new Option(
+            conservar ? `${escuela.director || "Director no disponible"} (asignaci?n actual)` : "Seleccione un director",
+            ""
+        ));
 
-        const nombres = [...new Set(
-
-            directores.map(usuario =>
-
-                String(usuario.nombre).trim()
-
-            )
-
-        )];
-
-        nombres.sort((a, b) =>
-
-            a.localeCompare(b, "es")
-
-        );
-
-        nombres.forEach(nombre => {
-
-            const opcion = document.createElement(
-                "option"
-            );
-
-            opcion.value = nombre;
-
-            opcion.textContent = nombre;
-
-            selector.append(opcion);
-
+        directores.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).forEach(usuario => {
+            const homonimo = directores.some(otro => otro.id !== usuario.id && otro.nombre === usuario.nombre);
+            selector.add(new Option(homonimo ? `${usuario.nombre} (${usuario.id})` : usuario.nombre, usuario.id));
         });
 
-        // Conservar el director previamente asignado
-        // cuando se modifica una escuela existente.
-        if (
-
-            directorActual &&
-
-            !nombres.includes(directorActual)
-
-        ) {
-
-            const opcion = document.createElement(
-                "option"
-            );
-
-            opcion.value = directorActual;
-
-            opcion.textContent =
-                directorActual + " (Asignación actual)";
-
-            selector.append(opcion);
-        }
-
-        selector.value = directorActual || "";
-
-        return nombres.length;
+        selector.value = conservar ? "" : directorId;
+        return directores.length;
     },
 
     // Validar los datos del formulario.
@@ -208,34 +149,9 @@ const Escuelas = {
                 "El nombre debe tener un máximo de 100 caracteres.";
         }
 
-        // Director de escuela.
-        if (!escuela.director) {
-
-            errores.director =
-                "Seleccione un director de escuela.";
-
-        } else {
-
-            const directorValido =
-                this.obtenerDirectores().some(usuario =>
-
-                    String(usuario.nombre).trim() ===
-                    escuela.director
-
-                );
-
-            const esDirectorAnterior =
-
-                escuelaOriginal !== null &&
-
-                escuelaOriginal.director ===
-                escuela.director;
-
-            if (!directorValido && !esDirectorAnterior) {
-
-                errores.director =
-                    "Seleccione un usuario con rol de director.";
-            }
+        if ((!escuelaOriginal || escuela.directorId) &&
+            !this.obtenerDirectores().some(usuario => String(usuario.id) === escuela.directorId)) {
+            errores.director = "Seleccione un director activo.";
         }
 
         return errores;
@@ -350,9 +266,7 @@ const Escuelas = {
 
                 campos.codigo.input.readOnly = true;
 
-                this.cargarDirectores(
-                    escuelaOriginal.director || ""
-                );
+                this.cargarDirectores(escuelaOriginal);
 
             } else {
 
@@ -460,7 +374,7 @@ const Escuelas = {
 
                 nombre: campos.nombre.input.value.trim(),
 
-                director: campos.director.input.value.trim()
+                directorId: campos.director.input.value
             };
 
             guardando = true;
@@ -503,6 +417,7 @@ const Escuelas = {
                 }
 
                 if (modoEdicion) {
+                    if (!escuela.directorId) delete escuela.directorId;
                     await Api.actualizar("/escuelas/" + encodeURIComponent(codigoEditar), escuela);
                 } else {
                     await Api.crear("/escuelas", escuela);
@@ -573,8 +488,7 @@ const Escuelas = {
                 campos.nombre.input.value =
                     escuelaOriginal.nombre;
 
-                campos.director.input.value =
-                    escuelaOriginal.director || "";
+                this.cargarDirectores(escuelaOriginal);
             }
 
             Object.values(campos).forEach(campo => {

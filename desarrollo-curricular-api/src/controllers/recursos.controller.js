@@ -1,10 +1,9 @@
 const { randomUUID } = require('node:crypto');
 const almacen = require('../data/almacen');
+const encolarOperacionCurricular = require('../data/operaciones-curriculares');
 const RECURSOS = require('./recursos.config');
 
 // Si algo falla de forma inesperada, responde 500 en vez de dejar la peticion colgada
-let operacionesCurriculares = Promise.resolve();
-
 function manejar(funcion) {
     return (req, res) => {
         const curricular = ['escuelas', 'carreras'].includes(req.config.coleccion);
@@ -13,8 +12,7 @@ function manejar(funcion) {
             res.status(500).json({ mensaje: 'Error interno del servidor' });
         });
         if (!curricular) return ejecutar();
-        operacionesCurriculares = operacionesCurriculares.then(ejecutar, ejecutar);
-        return operacionesCurriculares;
+        return encolarOperacionCurricular(ejecutar);
     };
 }
 
@@ -66,24 +64,43 @@ async function validarDatosCurriculares(config, cambios, anterior) {
         }
     }
 
-    if (config.coleccion === 'carreras' && (!anterior || Object.hasOwn(cambios, 'escuelaCodigo'))) {
-        const codigo = cambios.escuelaCodigo;
-        if (typeof codigo !== 'string' || !codigo || !await almacen.buscar('escuelas', 'codigo', codigo)) {
-            errores.escuelaCodigo = 'Seleccione una escuela disponible.';
+    const esEscuela = config.coleccion === 'escuelas';
+    if (!esEscuela) {
+        const cambiaEscuela = Object.hasOwn(cambios, 'escuelaCodigo') && cambios.escuelaCodigo !== anterior?.escuelaCodigo;
+        const codigo = cambiaEscuela ? cambios.escuelaCodigo : anterior?.escuelaCodigo;
+        const reactiva = anterior?.activo === false && cambios.activo === true;
+        if (!anterior || cambiaEscuela || reactiva) {
+            const escuela = typeof codigo === 'string' && codigo && await almacen.buscar('escuelas', 'codigo', codigo);
+            if (!escuela || escuela.activo === false) {
+                errores.escuelaCodigo = 'Seleccione una escuela activa.';
+            }
         }
     }
 
-    // Escuelas guarda el nombre por contrato. Carreras conserva el ID.
-    const campo = config.coleccion === 'escuelas' ? 'director' : 'directorId';
-    if (!anterior || (Object.hasOwn(cambios, campo) && cambios[campo] !== anterior[campo])) {
-        const usuarios = await almacen.listar('usuarios');
-        const valor = cambios[campo];
-        const valido = typeof valor === 'string' && valor && usuarios.some(usuario =>
-            usuario.rol === 'dir' && (campo === 'directorId'
-                ? String(usuario.id) === valor
-                : usuario.activo !== false && usuario.nombre?.trim() === valor)
-        );
-        if (!valido) errores[campo] = 'Seleccione un usuario con rol de director.';
+    const usaId = Object.hasOwn(cambios, 'directorId');
+    const cambiaId = usaId && cambios.directorId !== anterior?.directorId;
+    const usaNombre = esEscuela && !usaId && Object.hasOwn(cambios, 'director');
+    const cambiaNombre = usaNombre && cambios.director !== anterior?.director;
+
+    if (!anterior || cambiaId || cambiaNombre) {
+        const directores = (await almacen.listar('usuarios')).filter(usuario => usuario.rol === 'dir');
+        const candidatos = usaId
+            ? directores.filter(usuario => typeof cambios.directorId === 'string' &&
+                cambios.directorId && String(usuario.id) === cambios.directorId)
+            : directores.filter(usuario => usaNombre && cambios.director &&
+                usuario.nombre?.trim() === cambios.director);
+        const [director] = candidatos;
+        if (candidatos.length !== 1 || !director.id || director.activo === false) {
+            errores[usaNombre ? 'director' : 'directorId'] = candidatos.length > 1
+                ? 'Hay más de un director con ese nombre. Seleccione su identificador.'
+                : 'Seleccione un director activo.';
+        } else {
+            // Mantener el nombre para los listados y las asignaciones históricas.
+            cambios.directorId = String(director.id);
+            cambios.director = director.nombre.trim();
+        }
+    } else if (esEscuela) {
+        delete cambios.director;
     }
 
     return errores;
@@ -106,6 +123,9 @@ const crear = manejar(async (req, res) => {
     const cuerpo = req.body || {};
 
     const curricular = ['escuelas', 'carreras'].includes(config.coleccion);
+    if (curricular && Object.hasOwn(cuerpo, 'activo') && typeof cuerpo.activo !== 'boolean') {
+        return res.status(400).json({ mensaje: 'El estado no es válido.' });
+    }
     let clave = normalizarClave(config, cuerpo[config.clave]);
     if (curricular && typeof cuerpo[config.clave] === 'string' && clave !== null) {
         clave = clave.toUpperCase();
@@ -154,6 +174,27 @@ const actualizar = manejar(async (req, res) => {
         if (Object.keys(errores).length) {
             return res.status(400).json({ mensaje: 'Revise los datos ingresados.', errores });
         }
+        const esEscuela = config.coleccion === 'escuelas';
+        const desactiva = anterior.activo !== false && cambios.activo === false;
+        const cambiaEscuela = !esEscuela && Object.hasOwn(cambios, 'escuelaCodigo') &&
+            cambios.escuelaCodigo !== anterior.escuelaCodigo;
+        if (desactiva || cambiaEscuela) {
+            const codigo = anterior.codigo;
+            const carreras = esEscuela ? await almacen.listar('carreras') : [];
+            if (carreras.some(carrera => carrera.activo !== false && carrera.escuelaCodigo === codigo)) {
+                return res.status(409).json({ mensaje: 'La escuela tiene carreras activas asociadas.' });
+            }
+            const cursos = await almacen.listar('cursos');
+            if (cursos.some(curso => curso.activo !== false && (esEscuela
+                ? (curso.school ?? curso.escuelaCodigo ?? curso.escuela) === codigo
+                : (curso.career ?? curso.carreraCodigo ?? curso.carrera) === codigo))) {
+                return res.status(409).json({
+                    mensaje: esEscuela
+                        ? 'La escuela tiene cursos activos asociados.'
+                        : 'La carrera tiene cursos activos asociados.'
+                });
+            }
+        }
     }
 
     const registro = await almacen.actualizar(config.coleccion, config.clave, req.params.codigo, cambios);
@@ -166,13 +207,6 @@ const eliminar = manejar(async (req, res) => {
 
     if (!config.permiteEliminar) {
         return res.status(403).json({ mensaje: 'Este recurso no permite eliminar registros. Use desactivar.' });
-    }
-
-    if (config.coleccion === 'escuelas') {
-        const carreras = await almacen.listar('carreras');
-        if (carreras.some(carrera => carrera.escuelaCodigo === req.params.codigo)) {
-            return res.status(409).json({ mensaje: 'La escuela tiene carreras asociadas.' });
-        }
     }
 
     const eliminado = await almacen.eliminar(config.coleccion, config.clave, req.params.codigo);

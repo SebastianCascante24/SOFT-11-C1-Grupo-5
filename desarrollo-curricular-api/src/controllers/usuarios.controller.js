@@ -1,9 +1,7 @@
 
 const almacen = require('../data/almacen');
 const crypto = require('node:crypto');
-const { promisify } = require('node:util');
-
-const scrypt = promisify(crypto.scrypt);
+const { contrasenaValida, protegerContrasena } = require('../data/contrasenas');
 const COLECCION = 'usuarios';
 
 const ROLES = ['admin', 'rectoria', 'vice', 'dc', 'dir'];
@@ -133,21 +131,6 @@ function validarUsuario(datos, esRegistro = true) {
     }
 
     return errores;
-}
-
-// Validar la seguridad de la contraseña.
-function contrasenaValida(password) {
-    return typeof password === 'string' &&
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{8,15}$/
-            .test(password);
-}
-
-// Generar un hash seguro de la contraseña.
-async function protegerContrasena(password) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = await scrypt(password, salt, 64);
-
-    return `scrypt:${salt}:${hash.toString('hex')}`;
 }
 
 // Comprobar registros duplicados.
@@ -320,6 +303,7 @@ async function actualizar(req, res) {
         }
 
         const camposPermitidos = [
+            'identificacion',
             'nombre',
             'telefono',
             'correo',

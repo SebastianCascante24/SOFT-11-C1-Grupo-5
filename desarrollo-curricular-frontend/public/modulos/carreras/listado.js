@@ -115,7 +115,7 @@ const ListadoCarreras = {
 
         const celda = fila.insertCell();
 
-        celda.colSpan = 5;
+        celda.colSpan = 6;
 
         celda.className =
             "text-center text-secondary py-4";
@@ -168,7 +168,7 @@ const ListadoCarreras = {
 
             escuela?.nombre || "Escuela no disponible",
 
-            director?.nombre || "Director no disponible"
+            director?.nombre || carrera.director || "Director no disponible"
 
         ];
 
@@ -180,6 +180,9 @@ const ListadoCarreras = {
                 valor || "No disponible";
 
         });
+
+        const indicador = EstadoCurricular.indicador(carrera);
+        fila.insertCell().append(indicador);
 
         // Contenedor de acciones.
         const celdaAcciones = fila.insertCell();
@@ -214,6 +217,7 @@ const ListadoCarreras = {
             document.createElement("button");
 
         cambiarDirector.type = "button";
+        cambiarDirector.dataset.carreraDirector = carrera.codigo;
 
         cambiarDirector.className =
     "btn btn-secondary btn-sm d-inline-flex align-items-center justify-content-center px-3 py-2";
@@ -240,6 +244,9 @@ const ListadoCarreras = {
             cambiarDirector
         );
 
+        if (carrera.activo !== false) {
+            acciones.append(EstadoCurricular.botonDesactivar("carreras", carrera, indicador));
+        }
         celdaAcciones.append(acciones);
     },
 
@@ -416,7 +423,7 @@ const ListadoCarreras = {
             const directores = this.usuarios
                 .filter(usuario =>
 
-                    usuario.rol === "dir"
+                    usuario.rol === "dir" && usuario.activo !== false
 
                 );
 
@@ -441,9 +448,8 @@ const ListadoCarreras = {
 
                     usuario.nombre +
 
-                    (usuario.correo
-                        ? " — " + usuario.correo
-                        : "");
+                    (directores.some(otro => otro.id !== usuario.id && otro.nombre === usuario.nombre)
+                        ? ` (${usuario.id})` : "");
 
                 selector.append(opcion);
             });
@@ -523,7 +529,7 @@ const ListadoCarreras = {
 
                 String(usuario.id) === directorId &&
 
-                usuario.rol === "dir"
+                usuario.rol === "dir" && usuario.activo !== false
 
             );
 
@@ -680,15 +686,17 @@ const ListadoCarreras = {
 
         });
 
-        // Limpiar el modal cuando se cierre.
+        elementoModal.addEventListener("shown.bs.modal", () => {
+            selectorDirector.focus();
+        });
+
+        // Recuperar el botón incluso si el listado se volvió a renderizar.
         elementoModal.addEventListener("hidden.bs.modal", () => {
-
+            const codigo = this.carreraSeleccionada;
             this.carreraSeleccionada = null;
-
             this.limpiarErrorDirector();
-
             formularioDirector.reset();
-
+            document.querySelector(`[data-carrera-director="${CSS.escape(codigo)}"]`)?.focus();
         });
     }
 };

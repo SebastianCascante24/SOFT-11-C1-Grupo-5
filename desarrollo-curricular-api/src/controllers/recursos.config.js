@@ -52,8 +52,8 @@ const RECURSOS = {
         coleccion: 'escuelas',
         clave: 'codigo',
         tipoClave: 'texto',
-        campos: ['codigo', 'nombre', 'director', 'activo'],
-        permiteEliminar: true,
+        campos: ['codigo', 'nombre', 'director', 'directorId', 'activo'],
+        permiteEliminar: false,
         mensajeDuplicado: 'Ya existe una escuela con este código.'
     },
     'carreras': {
@@ -63,7 +63,7 @@ const RECURSOS = {
         campos: ['codigo', 'nombre', 'escuelaCodigo', 'directorId', 'activo'],
         generarId: true,
         registrarFecha: true,
-        permiteEliminar: true,
+        permiteEliminar: false,
         mensajeDuplicado: 'Ya existe una carrera con este código.'
     }
 };

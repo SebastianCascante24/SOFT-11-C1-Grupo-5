@@ -18,29 +18,110 @@ Centralizar en un sistema propio el registro, la validación y la consulta de lo
 - **Catálogos:** áreas SFIA, temáticas, metodologías de aprendizaje, casas certificadoras y niveles de complejidad, con listado (filtros y paginación), creación y modificación de registros.
 - **Revisión de cursos:** bandeja de cursos pendientes y pantalla de revisión para aprobar un curso o devolverlo con observaciones obligatorias.
 ## Tecnologías
- 
-- HTML5 y CSS3.
-- JavaScript (ES6+) sin frameworks ni librerías externas; scripts normales, sin módulos ni empaquetador.
-- Local Storage del navegador para guardar los datos y la sesión; el proyecto no tiene servidor ni base de datos.
-- Git y GitHub para el control de versiones.
-## Integración local de Usuarios, Escuelas y Carreras
 
-Con las dependencias instaladas, ejecutar `npm start` en `desarrollo-curricular-frontend` (puerto 3000).
-Para probar estos módulos con datos ficticios, ejecutar los siguientes comandos en PowerShell desde
-`desarrollo-curricular-api`.
+- Frontend con HTML, JavaScript y Bootstrap, servido por Express.
+- API Node.js y Express. Usuarios, Escuelas, Carreras, Cursos y Catálogos persisten en JSON en esta rama.
+- MongoDB se usa para inicializar la base de evaluación mediante el seed. La API aún no consulta esa base.
+
+## Ejecución vigente para desarrollo local
+
+Instalar Node.js y npm. Abrir dos terminales desde la raíz del repositorio.
+
+Terminal del frontend
 
 ```powershell
+Set-Location desarrollo-curricular-frontend
+npm ci
+npm start
+```
+
+Terminal de la API
+
+```powershell
+Set-Location desarrollo-curricular-api
+npm ci
 $env:PORT = '4000'
 $env:ORIGEN_FRONTEND = 'http://localhost:3000'
 $env:DEMO_LOCAL_CATALOGO = '1'
 npm start
 ```
 
-El modo de demostración escucha en `127.0.0.1`. Permite probar las rutas de los tres módulos
-sin sesión de servidor. Fuera de ese modo, y siempre en producción, esas rutas responden con
-403 hasta que se integre la autenticación. El login anterior sigue leyendo las cuentas locales
-de demostración. Un usuario registrado en la API aún no puede iniciar sesión con esa cuenta.
-El perfil propio requiere que la sesión de prueba apunte al ID del registro en la API.
+Abrir `http://localhost:3000/modulos/autenticacion/login.html`. Usar el mismo nombre
+de host en el navegador y en `ORIGEN_FRONTEND`. El cliente espera la API en
+`http://localhost:4000/api`. La consulta pública `GET /api` permite comprobar el
+arranque del servidor.
+
+El modo demo es para pruebas locales con datos ficticios. El login vigente usa
+cuentas del almacenamiento del navegador. Las cuentas de la API JSON y del seed
+de MongoDB requieren la integración de sesión para iniciar sesión desde el portal.
+Para probar un perfil antes de esa integración, el entorno automatizado usa una
+sesión ficticia con el mismo `id` del registro de prueba en la API. Fuera del modo
+demo, Usuarios, Escuelas y Carreras devuelven `403` en esta rama.
+
+### Datos ficticios para la evaluación en MongoDB
+
+El seed prepara una base aislada con cinco cuentas activas, una escuela y una carrera
+con un director activo, cinco registros de catálogo y dos cursos relacionados. Uno
+queda como borrador y el otro como pendiente de revisión. La API de esta rama aún
+usa archivos JSON y el login sigue usando el almacenamiento del navegador. Las
+cuentas estarán disponibles desde el portal cuando se integren MongoDB y la sesión
+de servidor.
+
+Ejecutar desde `desarrollo-curricular-api` con una instancia MongoDB aislada y
+el usuario de la base autorizado para leer e insertar en ella. El ejemplo apunta a
+una instancia local. Elegir otro puerto si el habitual pertenece a una instancia
+compartida. La base seleccionada debe terminar en `_demo`.
+
+```powershell
+npm ci
+$env:SEED_MONGODB_URI = 'mongodb://127.0.0.1:27017'
+$env:SEED_MONGODB_DATABASE = 'desarrollo_curricular_demo'
+$env:SEED_DEMO_PASSWORD = Read-Host 'Contraseña exclusiva para los usuarios de evaluación'
+npm run seed:demo
+```
+
+Elegir una contraseña de 8 a 15 caracteres, sin espacios, con mayúsculas,
+minúsculas, números y símbolos. Los cinco usuarios de la instancia usan el valor
+elegido. Entregarlo al evaluador por el canal acordado. Las direcciones `.test`
+son identificadores ficticios para el acceso por contraseña.
+
+| Rol | Usuario de evaluación | Verificación cuando esté disponible el login de servidor |
+| --- | --- | --- |
+| Administrador (`admin`) | `evaluacion.admin@grupo5.test` | Administrar cuentas y estructura académica según la matriz. |
+| Rectoría (`rectoria`) | `evaluacion.rectoria@grupo5.test` | Consultar el reporte de cursos con su alcance autorizado. |
+| Vicerrectoría (`vice`) | `evaluacion.vice@grupo5.test` | Consultar el reporte de cursos aprobados. |
+| Desarrollo Curricular (`dc`) | `evaluacion.dc@grupo5.test` | Consultar pendientes y registrar decisiones de revisión. |
+| Dirección (`dir`) | `evaluacion.dir@grupo5.test` | Gestionar y consultar cursos dentro de la carrera asignada. |
+
+Para repetir la inicialización, usar la misma base y contraseña. El script inserta
+solo los documentos faltantes. Conserva los existentes y detiene la ejecución
+si encuentra una colisión de identidad o una cuenta de demostración modificada
+que ya no cumple su configuración de acceso. Una cuenta desactivada nunca se
+reactiva por ejecutar el seed. En ese caso, usar la vía administrativa acordada
+o preparar otra base aislada.
+
+#### Plan y criterios de aceptación del seed
+
+1. **Persistencia del equipo.** Confirmar el mapeo de `_id` de MongoDB y de los
+   identificadores públicos `id`. Conservar las referencias a director por ID
+   público y las relaciones académicas por código del contrato actual. Probar
+   en una base aislada que la primera ejecución inserta 14 documentos, que la
+   segunda inserta cero y que los registros ajenos y las ediciones existentes
+   se conservan. Si la estructura final de Cursos cambia, ajustar el seed al
+   contrato acordado antes de la evaluación.
+2. **Sesión con Sebastián.** Usar el correo normalizado como identificador de
+   acceso y acordar el verificador compartido en `src/data/contrasenas.js`.
+   Aceptar el seed cuando cada documento de usuario tenga un `passwordHash`
+   compatible con el registro, sin contraseña en texto plano, y haya un
+   administrador de demostración activo. Los hashes y las contraseñas deben
+   quedar fuera de las respuestas y registros de la API.
+3. **Evaluación por rol.** Con el frontend y la API conectados a la misma base
+   de demostración, abrir el inicio de sesión, usar un correo de la tabla y la
+   contraseña configurada. Para cada rol, verificar una operación permitida,
+   el menú visible, una ruta de pantalla no autorizada y la denegación de la
+   operación equivalente por la API. Confirmar el alcance por carrera para
+   Dirección y el acceso a las vistas de reportes y Revisión según la matriz
+   aprobada. Registrar el resultado una vez integrada la sesión de servidor.
 
 ### Activación e inactivación de usuarios
 
@@ -94,60 +175,25 @@ habitual. El cambio conserva el registro, su fecha de alta y las referencias exi
   revocada, un usuario sin permisos, un administrador y un usuario sobre su propio perfil.
   Incluir intentos de cambiar a otro usuario o elevar el rol y el ciclo de inactivación y reactivación.
 
-### Relaciones curriculares pendientes
+### Contratos curriculares y dependencias
 
-- `recursos.config.js` conserva `escuelas.director` por nombre y `carreras.escuelaCodigo` y
-  `carreras.directorId` como referencias. El diseño v2 plantea un ID para el director de escuela.
-  Acordar esa migración y el tratamiento de directores renombrados o con cambio de rol.
-- El controlador genérico ahora aplica `generarId` y `registrarFecha` al crear, ambos configurados
-  solo para Carreras. También comprueba los códigos y las relaciones de Escuelas y Carreras.
-  Cursos aún lee sus escuelas y carreras del almacenamiento local del navegador.
+- Escuelas conserva el nombre del director y agrega `directorId` en nuevas
+  asignaciones. Carreras usa `escuelaCodigo` y `directorId`. Conservar ambos
+  contratos hasta acordar la migración de los registros anteriores.
+- Cursos carga escuelas, carreras y catálogos desde la API. La validación de
+  escuela y carrera y el tratamiento de referencias históricas requieren revisión
+  de Santiago antes de integrar estos cambios.
+- Para evaluación con MongoDB, conectar primero la API integrada a la misma base
+  que recibió el seed. Los nombres de variables para la conexión de la API y su
+  sesión están pendientes del contrato definitivo. El seed usa variables propias
+  y por sí solo no cambia el almacén de la API.
 
-## Preparación
- 
-No hay nada que instalar ni compilar.
- 
-1. Tener un navegador actualizado (Chrome, Edge o Firefox).
-2. Clonar el repositorio: `git clone https://github.com/SebastianCascante24/SOFT-11-C1-Grupo-5.git`
+## Referencia histórica
 
-## Ejecución
- 
-1. Abrir `modulos/autenticacion/login.html` en el navegador (con el servidor local: `http://localhost:8000/modulos/autenticacion/login.html`).
-2. **Crear el primer usuario.** La página de registro de usuarios también exige sesión, y el login solo acepta usuarios registrados. Con el login abierto, abrir la consola del navegador (F12) y pegar:
-```javascript
-localStorage.setItem('grupo5_usuarios', JSON.stringify([{id: crypto.randomUUID(), nombre: 'Administrador', correo: 'admin@cenfotec.ac.cr',nacimiento: '', genero: '', rol: 'admin', fechaRegistro: new Date().toISOString()}]));
-```
- 
-3. Iniciar sesión con `admin@cenfotec.ac.cr` y cualquier contraseña (en esta iteración la contraseña es obligatoria pero no se compara). Desde ahí se navega con el menú lateral.
+La primera iteración fue un prototipo estático con Local Storage, sin servidor ni
+comprobación de contraseña. Las instrucciones antiguas de servirlo por el puerto
+8000 y crear una cuenta en el navegador pertenecen a ese prototipo.
 
-```
-
-Los datos viven en el Local Storage de cada navegador; borrarlo elimina los usuarios, cursos y catálogos guardados.
- 
-## Estructura del proyecto
- 
-```
-SOFT-11-C1-Grupo-5/
-├── index.html                 Inicio
-├── css/
-│   ├── base/                  Variables, reset y tipografía
-│   ├── layout/                Encabezado, menú lateral y grid
-│   └── componentes/           Botones, formularios, tablas, tarjetas y alertas
-├── js/
-│   ├── nucleo/                Almacenamiento, enrutador y autenticación
-│   ├── utilidades/            Validadores y formateadores
-│   └── componentes/           Notificaciones y modal
-├── modulos/
-│   ├── autenticacion/         Inicio de sesión
-│   ├── usuarios/              Registro y listado de usuarios
-│   ├── escuelas/              Formulario y listado
-│   ├── carreras/              Formulario y listado
-│   ├── cursos/                Registro, listado y detalle
-│   ├── catalogos/             Listado, creación y modificación de catálogos
-│   └── revision/              Cursos pendientes y revisión
-└── Documentos/                ERS y documento de diseño
-```
- 
 ## Equipo
  
 - Sebastián Cascante Badilla (Soporte Técnico)
@@ -159,18 +205,19 @@ SOFT-11-C1-Grupo-5/
 **Período lectivo:** C3/2026
  
 ## Estado del producto
- 
-Prototipo funcional de la primera iteración.
- 
-**Implementado:** inicio y cierre de sesión con protección de páginas, catálogos (listado, creación y modificación), formulario, listado y detalle de cursos, y revisión de cursos (aprobar o devolver con observaciones).
- 
-**Pendiente o limitado en esta iteración:**
- 
-- La contraseña no se compara: el registro de usuarios todavía no la guarda.
-- «Iniciar con Google» y «¿Olvidó su contraseña?» son solo visuales.
-- Activar y desactivar registros de catálogo desde el listado.
-- Notificaciones a los roles involucrados y persistencia en un servidor.
-- La revisión lee los cursos de la clave `cenfotec.hu44.cursos` con `status` igual a `en revision`; la integración con el formulario de registro de cursos está pendiente.
+
+- **Probado en demo:** alta y edición de usuarios, perfil con sesión simulada,
+  estado de usuarios, gestión de escuelas y carreras, bajas lógicas y regresión
+  de Cursos y Catálogos.
+- **Pendiente para evaluación:** conectar la API al adaptador MongoDB, integrar
+  sesión y autorización de servidor, verificar las cinco cuentas del seed, y
+  conectar Cursos con la bandeja de Revisión. El avance de sesión de Sebastián
+  está en su rama remota.
+- **Pendiente en el portal:** flujos de Google, Gemini, notificaciones del sistema
+  operativo y reportes por rol. La recuperación de contraseña está fuera del
+  alcance del Diseño v2.
+
+[Documentación de Calidad de la segunda iteración](qa/cierre-iteracion2/matriz-trazabilidad.md).
 
 ## JavaScript reutilizables
 

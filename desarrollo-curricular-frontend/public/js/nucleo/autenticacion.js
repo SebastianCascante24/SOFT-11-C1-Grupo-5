@@ -1,72 +1,100 @@
 /*
  * autenticacion.js
  * sesion del usuario que inicio sesion
- * la sesion se guarda en localstorage
+ * la sesion vive en el servidor (cookie); aqui solo se guarda una copia de sus datos
+ * requiere api.js cargado antes
  */
- const Autenticacion = {
-    claveSesion: 'grupo5_sesion',
-
+const Autenticacion = {
     rutaLogin: new URL('../../modulos/autenticacion/login.html', document.currentScript.src).href,
+    rutaPerfil: new URL('../../modulos/usuarios/perfil.html', document.currentScript.src).href,
 
-    iniciarSesion(usuario) {
-        return Almacenamiento.guardar(this.claveSesion, {
-            id: usuario.id,
-            nombre: usuario.nombre,
-            correo: usuario.correo,
-            rol: usuario.rol,
-            inicio: new Date().toISOString()
-        });
+    sesion: null,   // { id, nombre, correo, rol, avatar } o null
+    listo: null,    // promesa: se resuelve cuando ya se sabe si hay sesion
+
+    async iniciarSesion(usuario, password) {
+        this.sesion = await Api.crear('/auth/login', { usuario, password });
+        return this.sesion;
+    },
+
+    async cargarSesion() {
+        try {
+            this.sesion = await Api.obtener('/auth/sesion');
+        } catch (error) {
+            this.sesion = null;
+        }
+        return this.sesion;
     },
 
     obtenerSesion() {
-        try {
-            return JSON.parse(localStorage.getItem(this.claveSesion));
-        } catch (error) {
-            return null;
+        return this.sesion;
+    },
+
+    actualizarPerfil({ id, nombre, avatar }) {
+        if (this.sesion?.id !== id) return;
+        Object.assign(this.sesion, { nombre, avatar });
+        this.actualizarEncabezado();
+    },
+
+    actualizarEncabezado() {
+        const avatar = document.getElementById('encabezado-avatar');
+        if (avatar && this.sesion) {
+            avatar.textContent = this.sesion.avatar || (this.sesion.nombre || 'A').charAt(0).toUpperCase();
         }
+        const opcion = document.querySelector('.app-menu a[href$="modulos/usuarios/listado.html"]');
+        opcion?.closest('li')?.toggleAttribute('hidden', this.sesion?.rol !== 'admin');
     },
 
     estaAutenticado() {
-        return this.obtenerSesion() !== null;
+        return this.sesion !== null;
     },
 
-    protegerPagina() {
+    async protegerPagina() {
         const esLogin = window.location.pathname === new URL(this.rutaLogin).pathname;
-        if (esLogin || this.estaAutenticado()) return;
+        if (esLogin) return null;
 
-        document.documentElement.style.display = 'none';
-        window.location.replace(this.rutaLogin);
+        // la pagina se oculta hasta saber si hay sesion
+        document.documentElement.style.visibility = 'hidden';
+        const sesion = await this.cargarSesion();
+
+        if (!sesion) {
+            window.location.replace(this.rutaLogin);
+            return null;
+        }
+
+        document.documentElement.style.visibility = '';
+        this.actualizarEncabezado();
+        return sesion;
     },
 
-    cerrarSesion() {
+    async cerrarSesion() {
         try {
-            localStorage.removeItem(this.claveSesion);
+            await Api.crear('/auth/logout');
         } catch (error) {
-            console.error('No se pudo cerrar la sesión.', error);
+            if (typeof Notificacion !== 'undefined') {
+                Notificacion.mostrar('error', 'No se pudo cerrar la sesión. Intente de nuevo.');
+            }
+            return;
         }
+        this.sesion = null;
         window.location.replace(`${this.rutaLogin}?sesion=cerrada`);
     }
 };
 
-Autenticacion.protegerPagina();
+Autenticacion.listo = Autenticacion.protegerPagina();
 
 window.addEventListener('pageshow', (evento) => {
-    if (evento.persisted) Autenticacion.protegerPagina();
+    if (evento.persisted) Autenticacion.listo = Autenticacion.protegerPagina();
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    const boton = document.getElementById('encabezado-cerrar-sesion');
-    if (boton) boton.addEventListener('click', () => Autenticacion.cerrarSesion());
+    const botonCerrar = document.getElementById('encabezado-cerrar-sesion');
+    if (botonCerrar) botonCerrar.addEventListener('click', () => Autenticacion.cerrarSesion());
+
     const avatar = document.getElementById('encabezado-avatar');
-    if (avatar) {
-        const sesion = Autenticacion.obtenerSesion();
-        try {
-            const usuarios = JSON.parse(localStorage.getItem('grupo5_usuarios') || '[]');
-            const usuario = usuarios.find(u => sesion && u.id === sesion.id);
-            if (usuario) avatar.textContent = usuario.avatar || (usuario.nombre || 'A').charAt(0).toUpperCase();
-        } catch (error) { /* El perfil mostrará el error si corresponde. */ }
-        avatar.addEventListener('click', () => {
-            window.location.href = new URL('../../modulos/usuarios/perfil.html', document.currentScript?.src || Autenticacion.rutaLogin).href;
-        });
-    }
+    if (!avatar) return;
+
+    avatar.addEventListener('click', () => {
+        window.location.href = Autenticacion.rutaPerfil;
+    });
+
 });

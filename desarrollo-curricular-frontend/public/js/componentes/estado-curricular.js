@@ -1,38 +1,52 @@
 const EstadoCurricular = {
     indicador(registro) {
-        const activo = registro.activo !== false;
         const indicador = document.createElement("span");
-        indicador.className = activo ? "badge text-bg-success" : "badge text-bg-secondary";
-        indicador.textContent = activo ? "Activa" : "Inactiva";
+        this.actualizarIndicador(indicador, registro);
         return indicador;
     },
 
-    botonDesactivar(recurso, registro, indicador) {
+    actualizarIndicador(indicador, registro) {
+        const activo = registro.activo !== false;
+        indicador.className = activo ? "badge text-bg-success" : "badge text-bg-secondary";
+        indicador.textContent = I18n.t(activo ? "Activa" : "Inactiva");
+    },
+
+    botonCambiarEstado(recurso, registro, indicador, impedimento = "") {
         const boton = document.createElement("button");
         boton.type = "button";
-        boton.className = "btn btn-outline-danger btn-sm";
-        boton.textContent = "Desactivar";
-        boton.setAttribute("aria-label", `Desactivar ${registro.nombre}`);
+        const actualizarBoton = () => {
+            const activar = registro.activo === false;
+            boton.className = activar ? "btn btn-outline-success btn-sm" : "btn btn-outline-danger btn-sm";
+            boton.textContent = I18n.t(activar ? "Activar" : "Desactivar");
+            boton.setAttribute("aria-label", I18n.t(activar ? "Activar {0}" : "Desactivar {0}", registro.nombre));
+            if (activar && impedimento) boton.setAttribute("aria-disabled", "true");
+            else boton.removeAttribute("aria-disabled");
+        };
+        actualizarBoton();
         boton.addEventListener("click", async () => {
+            const activo = registro.activo === false;
+            if (activo && impedimento) {
+                Notificacion.mostrar("advertencia", impedimento);
+                return;
+            }
             boton.disabled = true;
             try {
                 const confirmado = await Modal.confirmar({
-                    titulo: `Desactivar ${registro.nombre}`,
-                    mensaje: "Se conservará el registro y dejará de estar disponible para nuevas asociaciones.",
-                    textoConfirmar: "Desactivar",
-                    estiloConfirmar: "danger"
+                    titulo: I18n.t(activo ? "Activar {0}" : "Desactivar {0}", registro.nombre),
+                    mensaje: activo
+                        ? "El registro volverá a estar disponible para nuevas asociaciones."
+                        : "Se conservará el registro y dejará de estar disponible para nuevas asociaciones.",
+                    textoConfirmar: activo ? "Activar" : "Desactivar",
+                    estiloConfirmar: activo ? "success" : "danger"
                 });
                 if (!confirmado) return;
-                const actualizado = await Api.actualizar(`/${recurso}/${encodeURIComponent(registro.codigo)}`, { activo: false });
+                const actualizado = await Api.actualizar(`/${recurso}/${encodeURIComponent(registro.codigo)}`, { activo });
                 Object.assign(registro, actualizado);
-                indicador.textContent = "Inactiva";
-                indicador.className = "badge text-bg-secondary";
-                indicador.tabIndex = -1;
-                boton.remove();
-                indicador.focus();
-                Notificacion.mostrar("exito", `${registro.nombre} se desactivó.`);
+                this.actualizarIndicador(indicador, registro);
+                actualizarBoton();
+                Notificacion.mostrar("exito", I18n.t(activo ? "{0} se activó." : "{0} se desactivó.", registro.nombre));
             } catch (error) {
-                Notificacion.mostrar("error", error.message);
+                Notificacion.mostrar("error", error.errores?.escuelaCodigo || error.message);
             } finally {
                 boton.disabled = false;
                 if (boton.isConnected) boton.focus();

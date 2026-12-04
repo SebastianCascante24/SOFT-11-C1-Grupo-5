@@ -97,7 +97,7 @@ const Escuelas = {
         const directorId = String(escuela?.directorId ?? "");
         const conservar = Boolean(escuela) && !directores.some(usuario => String(usuario.id) === directorId);
         selector.replaceChildren(new Option(
-            conservar ? `${escuela.director || "Director no disponible"} (asignaci?n actual)` : "Seleccione un director",
+            conservar ? I18n.t("{0} (asignación actual)", escuela.director || I18n.t("Director no disponible")) : I18n.t("Seleccione un director"),
             ""
         ));
 
@@ -119,12 +119,12 @@ const Escuelas = {
         if (!escuela.codigo) {
 
             errores.codigo =
-                "El código de la escuela es obligatorio.";
+                I18n.t("El código de la escuela es obligatorio.");
 
         } else if (escuela.codigo.length > 20) {
 
             errores.codigo =
-                "El código debe tener un máximo de 20 caracteres.";
+                I18n.t("El código debe tener un máximo de 20 caracteres.");
 
         } else if (
 
@@ -133,7 +133,7 @@ const Escuelas = {
         ) {
 
             errores.codigo =
-                "El código solo puede contener letras, números y guiones.";
+                I18n.t("El código solo puede contener letras, números y guiones.");
 
         }
 
@@ -141,17 +141,17 @@ const Escuelas = {
         if (!escuela.nombre) {
 
             errores.nombre =
-                "El nombre de la escuela es obligatorio.";
+                I18n.t("El nombre de la escuela es obligatorio.");
 
         } else if (escuela.nombre.length > 100) {
 
             errores.nombre =
-                "El nombre debe tener un máximo de 100 caracteres.";
+                I18n.t("El nombre debe tener un máximo de 100 caracteres.");
         }
 
         if ((!escuelaOriginal || escuela.directorId) &&
             !this.obtenerDirectores().some(usuario => String(usuario.id) === escuela.directorId)) {
-            errores.director = "Seleccione un director activo.";
+            errores.director = I18n.t("Seleccione un director activo.");
         }
 
         return errores;
@@ -159,6 +159,13 @@ const Escuelas = {
 
     // Inicializar el módulo.
     async iniciar() {
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
+        if (sesion.rol !== "admin") {
+            this.mostrarMensaje(I18n.t("Esta operación requiere un perfil de administrador."));
+            return;
+        }
+
 
         const formulario = document.getElementById(
             "formularioEscuela"
@@ -233,20 +240,20 @@ const Escuelas = {
             if (modoEdicion) {
 
                 tituloFormulario.textContent =
-                    "Modificar escuela";
+                    I18n.t("Modificar escuela");
 
                 botonGuardar.textContent =
-                    "Guardar cambios";
+                    I18n.t("Guardar cambios");
 
                 document.title =
-                    "Modificar escuela | Desarrollo Curricular y Docente";
+                    I18n.t("Modificar escuela | Desarrollo Curricular y Docente");
 
                 const descripcion = tituloFormulario.nextElementSibling;
 
                 if (descripcion) {
 
                     descripcion.textContent =
-                        "Actualice los datos de la escuela seleccionada.";
+                        I18n.t("Actualice los datos de la escuela seleccionada.");
                 }
 
                 escuelaOriginal = await Api.obtener("/escuelas/" + encodeURIComponent(codigoEditar));
@@ -254,7 +261,7 @@ const Escuelas = {
                 if (!escuelaOriginal) {
 
                     throw new Error(
-                        "No se encontró la escuela seleccionada."
+                        I18n.t("No se encontró la escuela seleccionada.")
                     );
                 }
 
@@ -277,7 +284,7 @@ const Escuelas = {
 
                     this.mostrarMensaje(
 
-                        "No hay usuarios con rol de director. Registre un director antes de crear una escuela.",
+                        I18n.t("No hay usuarios con rol de director. Registre un director antes de crear una escuela."),
 
                         "warning"
 
@@ -405,7 +412,7 @@ const Escuelas = {
 
                     this.mostrarMensaje(
 
-                        "Revise los campos señalados antes de continuar."
+                        I18n.t("Revise los campos señalados antes de continuar.")
 
                     );
 
@@ -435,9 +442,9 @@ const Escuelas = {
 
                     modoEdicion
 
-                        ? "Escuela modificada correctamente."
+                        ? I18n.t("Escuela modificada correctamente.")
 
-                        : "Escuela registrada correctamente.",
+                        : I18n.t("Escuela registrada correctamente."),
 
                     "success"
 

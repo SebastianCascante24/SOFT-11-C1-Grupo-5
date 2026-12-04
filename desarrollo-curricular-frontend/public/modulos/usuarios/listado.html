@@ -28,8 +28,8 @@
         <!-- Acciones principales -->
         <div class="d-flex flex-wrap gap-2 mb-4">
 
-            <a href="usuario-registro.html"
-               class="btn btn-primary">
+            <a href="usuario-registro.html" id="registrar-nuevo-usuario"
+               class="btn btn-primary d-none">
                 Registrar nuevo usuario
             </a>
 
@@ -68,8 +68,14 @@
                     Cargando usuarios...
                 </p>
 
+                <p id="advertencia-ultimo-admin" class="alert alert-warning py-2" role="status" hidden>
+                    Debe quedar al menos un administrador activo. Active o asigne otro administrador
+                    antes de inactivar la cuenta protegida.
+                </p>
+
                 <!-- Tabla adaptable -->
-                <div class="table-responsive">
+                <p class="small text-body-secondary d-lg-none">Desplace la tabla para ver todas las columnas.</p>
+                <div class="table-responsive" tabindex="0" role="region" aria-labelledby="titulo-listado">
 
                     <table class="table table-hover align-middle mb-0">
 
@@ -126,14 +132,13 @@
 
     <!-- Dependencias compartidas -->
     <script src="../../bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="../../js/nucleo/idioma.js"></script>
     <script src="../../js/componentes/layout.js"></script>
-    <script src="../../js/nucleo/almacenamiento.js"></script>
     <script src="../../js/nucleo/api.js"></script>
     <script src="../../js/nucleo/enrutador.js"></script>
     <script src="../../js/nucleo/autenticacion.js"></script>
     <script src="../../js/utilidades/validadores.js"></script>
     <script src="../../js/componentes/notificacion.js"></script>
-    <script src="usuarios.js"></script>
 
     <!-- Lógica independiente del listado -->
     <script src="listado.js"></script>

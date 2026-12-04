@@ -11,3 +11,16 @@ Las transcripciones se copiaron de las ejecuciones previas a este directorio del
 | [Mongo final](final-mongo.txt) | MongoDB aislado, moneda Colones y 5 grupos aprobados. | `9B557A561D1CA86FD2191BFF744A5D3B99F62D5D011D2AAAF7EE4D616796B7F3` |
 
 Las dos transcripciones corresponden a ejecuciones independientes. El registro histórico de regresión se normalizó como texto UTF-8 y se retiró la ruta temporal de la copia para el repositorio. La evidencia de inicio de sesión y permisos de los cinco roles debe obtenerse después de integrar el adaptador de la API con la sesión definitiva.
+
+
+## Cierre técnico del 4 de diciembre de 2026
+
+La aceptación manual fue confirmada por Manuela. Al cerrar se repitieron 17 grupos en Chrome y Edge en dos instancias locales aisladas de MongoDB. Ambas ejecuciones finalizaron sin fallos. La demo manual siguió atendiendo en los puertos 3000 y 4000.
+
+| Evidencia | Alcance | SHA-256 |
+| --- | --- | --- |
+| [Chrome](aceptacion-chrome.txt) | 17 grupos aprobados, 0 fallidos. | `F1C9317F7142B260125D3F1E5E9B59DAE4C06B1E8699A9B0227565D31BB83E0B` |
+| [Edge](aceptacion-edge.txt) | 17 grupos aprobados, 0 fallidos. | `52111672E93471E44CA8CBA0841B9BBDFF164C976D4121DAC5ED13AAD787199C` |
+
+
+La cobertura incluye sesión de los cinco roles, permisos de Usuarios y del perfil propio, protección del último administrador, relaciones académicas, reactivación, idioma y presentación en escritorio y móvil. Ver el [informe de ejecución](../ejecucion-final.md), la [trazabilidad](../matriz-trazabilidad.md), el [registro de defectos](../defectos-y-propuesta.md) y la [propuesta para Jira](../jira.md).

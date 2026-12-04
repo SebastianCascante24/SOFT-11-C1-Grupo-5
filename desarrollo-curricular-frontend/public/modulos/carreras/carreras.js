@@ -109,12 +109,12 @@ const Carreras = {
         if (!carrera.codigo) {
 
             errores.codigo =
-                "El código de la carrera es obligatorio.";
+                I18n.t("El código de la carrera es obligatorio.");
 
         } else if (carrera.codigo.length > 20) {
 
             errores.codigo =
-                "El código debe tener un máximo de 20 caracteres.";
+                I18n.t("El código debe tener un máximo de 20 caracteres.");
 
         } else if (
 
@@ -125,7 +125,7 @@ const Carreras = {
         ) {
 
             errores.codigo =
-                "El código solo puede contener letras, números y guiones.";
+                I18n.t("El código solo puede contener letras, números y guiones.");
 
         }
 
@@ -133,19 +133,19 @@ const Carreras = {
         if (!carrera.nombre) {
 
             errores.nombre =
-                "El nombre de la carrera es obligatorio.";
+                I18n.t("El nombre de la carrera es obligatorio.");
 
         } else if (carrera.nombre.length > 100) {
 
             errores.nombre =
-                "El nombre debe tener un máximo de 100 caracteres.";
+                I18n.t("El nombre debe tener un máximo de 100 caracteres.");
         }
 
         // Validación de la escuela.
         if (!carrera.escuelaCodigo) {
 
             errores.escuela =
-                "Seleccione una escuela.";
+                I18n.t("Seleccione una escuela.");
 
         } else if (
 
@@ -160,14 +160,14 @@ const Carreras = {
         ) {
 
             errores.escuela =
-                "La escuela seleccionada no está disponible.";
+                I18n.t("La escuela seleccionada no está disponible.");
         }
 
         // Validación del director.
         if (!carrera.directorId) {
 
             errores.director =
-                "Seleccione un director de carrera.";
+                I18n.t("Seleccione un director de carrera.");
 
         } else if (
 
@@ -182,7 +182,7 @@ const Carreras = {
         ) {
 
             errores.director =
-                "Seleccione un usuario con rol de director.";
+                I18n.t("Seleccione un usuario con rol de director.");
         }
 
         return errores;
@@ -190,6 +190,13 @@ const Carreras = {
 
     // Inicializar el formulario.
     async iniciar() {
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
+        if (sesion.rol !== "admin") {
+            this.mostrarMensaje(I18n.t("Esta operación requiere un perfil de administrador."));
+            return;
+        }
+
 
         const formulario = document.getElementById(
             "form-carrera"
@@ -314,27 +321,27 @@ const Carreras = {
                 const { escuelaCodigo, directorId, director } = carreraOriginal;
                 if (escuelaCodigo && !escuelas.some(escuela => escuela.codigo === escuelaCodigo)) {
                     const escuela = this.escuelas.find(item => item.codigo === escuelaCodigo);
-                    campos.escuela.input.add(new Option(`${escuela?.nombre || escuelaCodigo} (asociaci?n actual)`, escuelaCodigo));
+                    campos.escuela.input.add(new Option(I18n.t("{0} (asociación actual)", escuela?.nombre || escuelaCodigo), escuelaCodigo));
                 }
                 if (directorId && !directores.some(usuario => String(usuario.id) === String(directorId))) {
                     const usuario = this.directores.find(item => String(item.id) === String(directorId));
-                    campos.director.input.add(new Option(`${usuario?.nombre || director || "Director no disponible"} (asignaci?n actual)`, directorId));
+                    campos.director.input.add(new Option(I18n.t("{0} (asignación actual)", usuario?.nombre || director || I18n.t("Director no disponible")), directorId));
                 }
 
-                titulo.textContent = "Modificar carrera";
+                titulo.textContent = I18n.t("Modificar carrera");
 
                 document.title =
-                    "Modificar carrera | Desarrollo Curricular y Docente";
+                    I18n.t("Modificar carrera | Desarrollo Curricular y Docente");
 
                 if (descripcion) {
 
                     descripcion.textContent =
-                        "Actualice los datos de la carrera seleccionada.";
+                        I18n.t("Actualice los datos de la carrera seleccionada.");
                 }
 
-                botonGuardar.textContent = "Guardar cambios";
+                botonGuardar.textContent = I18n.t("Guardar cambios");
 
-                botonSalir.textContent = "Cancelar";
+                botonSalir.textContent = I18n.t("Cancelar");
 
                 campos.codigo.input.readOnly = true;
 
@@ -347,7 +354,7 @@ const Carreras = {
 
                 this.mostrarMensaje(
 
-                    "Primero debe registrar una escuela.",
+                    I18n.t("Primero debe registrar una escuela."),
 
                     "warning"
 
@@ -357,7 +364,7 @@ const Carreras = {
 
                 this.mostrarMensaje(
 
-                    "Primero debe registrar un usuario con rol de director.",
+                    I18n.t("Primero debe registrar un usuario con rol de director."),
 
                     "warning"
 
@@ -487,7 +494,7 @@ const Carreras = {
 
                     this.mostrarMensaje(
 
-                        "Revise los campos señalados antes de continuar."
+                        I18n.t("Revise los campos señalados antes de continuar.")
 
                     );
 
@@ -516,9 +523,9 @@ const Carreras = {
 
                     modoEdicion
 
-                        ? "Carrera modificada correctamente."
+                        ? I18n.t("Carrera modificada correctamente.")
 
-                        : "Carrera registrada correctamente.",
+                        : I18n.t("Carrera registrada correctamente."),
 
                     "success"
 

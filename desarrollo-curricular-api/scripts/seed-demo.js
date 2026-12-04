@@ -1,6 +1,9 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
+const mongoose = require('mongoose');
+const almacen = require('../src/data/almacen');
+const { conectarDB, desconectarDB } = require('../src/db');
 const {
     contrasenaValida, protegerContrasena, verificarContrasena
 } = require('../src/data/contrasenas');
@@ -97,24 +100,14 @@ function prepararRegistros(ObjectId) {
     return registros;
 }
 
-async function inicializarDemo(db, ObjectId, password) {
-    if (!/^[a-z0-9_]+_demo$/.test(db.databaseName)) {
-        throw new ErrorSeed('Seleccione una base aislada cuyo nombre termine en _demo.');
-    }
-    if (!contrasenaValida(password)) {
-        throw new ErrorSeed('SEED_DEMO_PASSWORD debe cumplir la política de contraseñas del registro.');
-    }
-
-    const registros = prepararRegistros(ObjectId);
+async function inicializarDemo(password) {
+    const registros = prepararRegistros(mongoose.Types.ObjectId);
     // Detectar colisiones y cambios de acceso antes de insertar cualquier documento.
     for (const { coleccion, clave, documento, coincidencias } of registros) {
-        const collection = db.collection(coleccion);
-        const colision = await collection.findOne({
-            _id: { $ne: documento._id }, $or: coincidencias
-        }, { collation: { locale: 'en', strength: 2 }, projection: { _id: 1 } });
+        const colision = await almacen.existeColisionDemo(coleccion, documento._id, coincidencias);
         if (colision) throw new ErrorSeed(`Ya existe un registro con la clave de demostración ${coleccion}/${clave}.`);
 
-        const previo = await collection.findOne({ _id: documento._id });
+        const previo = await almacen.buscar(coleccion, '_id', documento._id);
         if (!previo) continue;
         if (coleccion === 'usuarios' && (
             previo.rol !== documento.rol || previo.activo !== true || previo.correo !== documento.correo ||
@@ -130,14 +123,10 @@ async function inicializarDemo(db, ObjectId, password) {
 
     let insertados = 0;
     for (const { coleccion, documento } of registros) {
-        const collection = db.collection(coleccion);
-        if (await collection.findOne({ _id: documento._id }, { projection: { _id: 1 } })) continue;
+        if (await almacen.buscar(coleccion, '_id', documento._id)) continue;
         const datos = { ...documento };
         if (coleccion === 'usuarios') datos.passwordHash = await protegerContrasena(password);
-        const resultado = await collection.updateOne(
-            { _id: documento._id }, { $setOnInsert: datos }, { upsert: true }
-        );
-        insertados += resultado.upsertedCount;
+        insertados += await almacen.crearDemoSiFalta(coleccion, datos);
     }
     return { insertados, existentes: registros.length - insertados };
 }
@@ -151,22 +140,12 @@ async function main() {
     if (!contrasenaValida(SEED_DEMO_PASSWORD)) {
         throw new ErrorSeed('SEED_DEMO_PASSWORD debe cumplir la política de contraseñas del registro.');
     }
-    let mongo;
     try {
-        mongo = require('mongodb');
-    } catch (error) {
-        if (error.code !== 'MODULE_NOT_FOUND') throw error;
-        throw new ErrorSeed('El controlador de MongoDB no está instalado. Consulte el README.');
-    }
-    const cliente = new mongo.MongoClient(SEED_MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-    try {
-        await cliente.connect();
-        const { insertados, existentes } = await inicializarDemo(
-            cliente.db(SEED_MONGODB_DATABASE), mongo.ObjectId, SEED_DEMO_PASSWORD
-        );
+        await conectarDB({ uri: SEED_MONGODB_URI, base: SEED_MONGODB_DATABASE });
+        const { insertados, existentes } = await inicializarDemo(SEED_DEMO_PASSWORD);
         console.log(`Demostración inicializada. Insertados: ${insertados}. Existentes conservados: ${existentes}.`);
     } finally {
-        await cliente.close();
+        await desconectarDB();
     }
 }
 
@@ -176,5 +155,3 @@ if (require.main === module) {
         process.exitCode = 1;
     });
 }
-
-module.exports = { inicializarDemo };

@@ -20,14 +20,45 @@ Centralizar en un sistema propio el registro, la validación y la consulta de lo
 ## Tecnologías
 
 - Frontend con HTML, JavaScript y Bootstrap, servido por Express.
-- API Node.js y Express. Usuarios, Escuelas, Carreras, Cursos y Catálogos persisten en JSON en esta rama.
-- MongoDB se usa para inicializar la base de evaluación mediante el seed. La API aún no consulta esa base.
+- API Node.js y Express con persistencia MongoDB mediante Mongoose.
+- Inicio de sesión con `express-session` y cookie HttpOnly. El navegador consulta
+  al servidor para obtener la identidad, el rol y el avatar actuales.
 
-## Ejecución vigente para desarrollo local
+## Ejecución local con MongoDB y sesión
 
-Instalar Node.js y npm. Abrir dos terminales desde la raíz del repositorio.
+Usar Node.js 20.19 o superior e iniciar una instancia de MongoDB aislada para pruebas.
+Crear un archivo `desarrollo-curricular-api/.env` local, excluido de Git, con:
 
-Terminal del frontend
+```dotenv
+PORT=4000
+NODE_ENV=development
+ORIGEN_FRONTEND=http://localhost:3000
+MONGODB_URI=mongodb://127.0.0.1:27017/desarrollo_curricular_demo
+SESION_SECRETO=REEMPLAZAR_POR_UN_SECRETO_ALEATORIO_PRIVADO
+```
+
+Reemplazar el marcador de `SESION_SECRETO` por un valor de al menos 32 bytes, único
+para este entorno. PowerShell permite generar un valor aleatorio para la sesión
+de la terminal sin imprimirlo con
+`$env:SESION_SECRETO = node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+Para usar el archivo `.env` en ejecuciones futuras, guardar el valor en ese archivo
+desde un editor local. Mantener el secreto y cualquier URI con credenciales fuera de Git.
+
+La URI de ejemplo apunta solamente a MongoDB local. Si se usa una URI institucional
+autorizada para otro entorno, conservar TLS y sus verificaciones. La cookie local
+permite HTTP para las pruebas en `localhost`. En producción el origen debe ser
+HTTPS y la cookie usa `Secure`. Configurar `CONFIAR_PROXY_LOCAL=1` únicamente si
+Express recibe las solicitudes mediante un proxy HTTPS en loopback. La sesión usa
+el almacén en memoria del avance de Sebastián. Para un despliegue de producción
+con múltiples procesos o persistencia tras reinicios queda por acordar su almacén.
+
+Desde la raíz del repositorio, iniciar ambos procesos en terminales separadas.
+
+```powershell
+Set-Location desarrollo-curricular-api
+npm ci
+npm start
+```
 
 ```powershell
 Set-Location desarrollo-curricular-frontend
@@ -35,37 +66,20 @@ npm ci
 npm start
 ```
 
-Terminal de la API
-
-```powershell
-Set-Location desarrollo-curricular-api
-npm ci
-$env:PORT = '4000'
-$env:ORIGEN_FRONTEND = 'http://localhost:3000'
-$env:DEMO_LOCAL_CATALOGO = '1'
-npm start
-```
-
-Abrir `http://localhost:3000/modulos/autenticacion/login.html`. Usar el mismo nombre
-de host en el navegador y en `ORIGEN_FRONTEND`. El cliente espera la API en
-`http://localhost:4000/api`. La consulta pública `GET /api` permite comprobar el
-arranque del servidor.
-
-El modo demo es para pruebas locales con datos ficticios. El login vigente usa
-cuentas del almacenamiento del navegador. Las cuentas de la API JSON y del seed
-de MongoDB requieren la integración de sesión para iniciar sesión desde el portal.
-Para probar un perfil antes de esa integración, el entorno automatizado usa una
-sesión ficticia con el mismo `id` del registro de prueba en la API. Fuera del modo
-demo, Usuarios, Escuelas y Carreras devuelven `403` en esta rama.
+Comprobar `http://localhost:4000/api` y abrir
+`http://localhost:3000/modulos/autenticacion/login.html`. Antes de iniciar sesión,
+preparar las cuentas ficticias con el seed usando **la misma instancia y base**
+que selecciona `MONGODB_URI`. Mantener `localhost` en la URL del frontend para
+que coincida con el origen autorizado y el host del cliente API.
 
 ### Datos ficticios para la evaluación en MongoDB
 
 El seed prepara una base aislada con cinco cuentas activas, una escuela y una carrera
 con un director activo, cinco registros de catálogo y dos cursos relacionados. Uno
-queda como borrador y el otro como pendiente de revisión. La API de esta rama aún
-usa archivos JSON y el login sigue usando el almacenamiento del navegador. Las
-cuentas estarán disponibles desde el portal cuando se integren MongoDB y la sesión
-de servidor.
+queda como borrador y el otro como pendiente de revisión. El seed conecta a
+través de `src/db.js` y realiza sus consultas e inserciones mediante
+`src/data/almacen.js`, donde se aplican los modelos de Mongoose. La cuenta
+ficticia antigua que estaba en Local Storage ya no concede acceso al portal.
 
 Ejecutar desde `desarrollo-curricular-api` con una instancia MongoDB aislada y
 el usuario de la base autorizado para leer e insertar en ella. El ejemplo apunta a
@@ -109,8 +123,8 @@ o preparar otra base aislada.
    segunda inserta cero y que los registros ajenos y las ediciones existentes
    se conservan. Si la estructura final de Cursos cambia, ajustar el seed al
    contrato acordado antes de la evaluación.
-2. **Sesión con Sebastián.** Usar el correo normalizado como identificador de
-   acceso y acordar el verificador compartido en `src/data/contrasenas.js`.
+2. **Sesión de servidor.** Usar el correo normalizado como identificador de
+   acceso con el verificador compartido en `src/data/contrasenas.js`.
    Aceptar el seed cuando cada documento de usuario tenga un `passwordHash`
    compatible con el registro, sin contraseña en texto plano, y haya un
    administrador de demostración activo. Los hashes y las contraseñas deben
@@ -121,7 +135,7 @@ o preparar otra base aislada.
    el menú visible, una ruta de pantalla no autorizada y la denegación de la
    operación equivalente por la API. Confirmar el alcance por carrera para
    Dirección y el acceso a las vistas de reportes y Revisión según la matriz
-   aprobada. Registrar el resultado una vez integrada la sesión de servidor.
+   aprobada. Registrar resultados por módulo. El login de los cinco roles no acredita los permisos pendientes en Cursos y Catálogos.
 
 ### Activación e inactivación de usuarios
 
@@ -132,48 +146,27 @@ sin perder la búsqueda. La API admite `PUT /api/usuarios/:id/estado` con
 tipo es incorrecto y `404` si no existe el usuario. La edición de perfil utiliza su ruta
 habitual. El cambio conserva el registro, su fecha de alta y las referencias existentes.
 
-- Si un administrador se inactiva a sí mismo, el modal identifica su propia cuenta.
-  Cuando el login haga efectiva la revocación, perderá su sesión. Si es el último
-  administrador activo, puede quedar el sistema sin quien reactive cuentas. Acordar
-  con Sebastián si se restringen esos casos o se define una recuperación administrativa.
+- La API rechaza con `409` un cambio de rol o la inactivación que dejaría el sistema
+  sin un administrador activo. La interfaz identifica la cuenta protegida y explica
+  cómo habilitar la acción. Cuando existe otro administrador, una inactivación propia
+  revoca la sesión y un cambio de rol aplica los permisos nuevos.
 - Si se inactiva un director asignado, la escuela o carrera conserva su referencia.
   La inactivación no reasigna directores. Acordar si se exige reasignación y si los
   directores inactivos deben excluirse de nuevas asignaciones en ambos módulos.
 
-### Integración de la sesión de servidor
+### Sesión, perfil y roles
 
-- `passwordHash` usa `scrypt:<saltHex>:<hashHex>`. La sal se genera con 16 bytes aleatorios.
-  Para verificar, usar la cadena ASCII de 32 caracteres hexadecimales como sal de
-  `crypto.scrypt(password, saltHex, 64)`, con los parámetros predeterminados de Node.
-  Validar el formato y comparar los 64 bytes derivados contra los bytes decodificados
-  de `hashHex` con `crypto.timingSafeEqual`. Las respuestas omiten las credenciales.
-- En `src/app.js`, sustituir `permitirDemoLocal` por el middleware de sesión de Sebastián
-  en el montaje de `/api/usuarios` y en el segundo callback de `rutasRecursos.param('recurso', ...)`
-  para Escuelas y Carreras. En Recursos, conservar la validación de la colección antes de consultar
-  `req.config`. Retirar la excepción de demostración al habilitar el acceso real.
-- Resolver la sesión en el servidor y cargar el ID, rol y estado actuales del usuario antes de
-  ejecutar el controlador. Responder `401` para una sesión ausente, expirada o revocada, y
-  `403` para un usuario autenticado que carece del permiso. El cliente central ya redirige al login
-  ante `401` y muestra el error de `403`. Con cookies, mantener `credentials: 'include'`, limitar
-  CORS al origen autorizado y aplicar protección CSRF a las escrituras.
-- En `usuarios.routes.js`, exigir rol `admin` para listar y crear, consultar o editar a terceros
-  y cambiar roles. Proteger también `PUT /api/usuarios/:id/estado` con ese rol. En la
-  consulta propia, comparar el ID solicitado con el ID de la sesión. En
-  la edición propia, aceptar solo `nombre`, `telefono`, `correoPersonal`, `nacimiento`, `genero`
-  y `avatar`. Rechazar cambios de rol, estado o correo institucional desde ese flujo. Mantener
-  `GET /api/usuarios/directores` antes de `/:id`, conservar su proyección mínima y autorizarlo
-  según el acceso a los selectores y listados de Escuelas y Carreras.
-- En el callback de Recursos, aplicar la matriz acordada por colección y método. Confirmar qué
-  roles pueden leer y cuáles pueden crear, editar, cambiar director o eliminar, incluido el
-  alcance por escuela o carrera si el rol es territorial. Mantener las rutas de los cinco
-  catálogos con su contrato actual mientras se integra su propia política.
-- La persistencia de HU-10 y CP-11 se puede probar en modo local. Para cerrar CP-11 de extremo
-  a extremo, Sebastián debe hacer que el login rechace cuentas inactivas con el mismo mensaje
-  público que usa para credenciales inválidas, como exige HU-06. Al inactivar, debe revocar
-  las sesiones vigentes y exigir un nuevo inicio de sesión tras reactivar.
-- Antes de habilitar el acceso, probar llamadas HTTP directas con sesión ausente, expirada y
-  revocada, un usuario sin permisos, un administrador y un usuario sobre su propio perfil.
-  Incluir intentos de cambiar a otro usuario o elevar el rol y el ciclo de inactivación y reactivación.
+- El login consulta usuarios activos en MongoDB y verifica `passwordHash` con
+  `scrypt`. El mensaje público es el mismo para una cuenta inactiva o credenciales
+  inválidas.
+- La API ejecuta las operaciones administrativas de Usuarios y las escrituras de
+  Escuelas y Carreras solo con rol `admin`. La consulta curricular requiere
+  sesión. Los usuarios autenticados consultan y editan su propio perfil en
+  `/api/usuarios/perfil`, incluyendo su avatar. Cambiar rol, estado, identificación
+  o correo institucional exige la función administrativa correspondiente.
+- La inactivación invalida cookies anteriores, incluso después de reactivar la
+  cuenta. Tras reactivar, el usuario tiene que iniciar sesión otra vez.
+- El seed de evaluación es explícito. El arranque de la API nunca ejecuta un seed.
 
 ### Contratos curriculares y dependencias
 
@@ -183,10 +176,8 @@ habitual. El cambio conserva el registro, su fecha de alta y las referencias exi
 - Cursos carga escuelas, carreras y catálogos desde la API. La validación de
   escuela y carrera y el tratamiento de referencias históricas requieren revisión
   de Santiago antes de integrar estos cambios.
-- Para evaluación con MongoDB, conectar primero la API integrada a la misma base
-  que recibió el seed. Los nombres de variables para la conexión de la API y su
-  sesión están pendientes del contrato definitivo. El seed usa variables propias
-  y por sí solo no cambia el almacén de la API.
+- Queda pendiente el alcance por carrera de Cursos y su flujo de Revisión.
+  Validar con Santiago los estados, los autores y las relaciones históricas.
 
 ## Referencia histórica
 
@@ -206,18 +197,14 @@ comprobación de contraseña. Las instrucciones antiguas de servirlo por el puer
  
 ## Estado del producto
 
-- **Probado en demo:** alta y edición de usuarios, perfil con sesión simulada,
-  estado de usuarios, gestión de escuelas y carreras, bajas lógicas y regresión
-  de Cursos y Catálogos.
-- **Pendiente para evaluación:** conectar la API al adaptador MongoDB, integrar
-  sesión y autorización de servidor, verificar las cinco cuentas del seed, y
-  conectar Cursos con la bandeja de Revisión. El avance de sesión de Sebastián
-  está en su rama remota.
-- **Pendiente en el portal:** flujos de Google, Gemini, notificaciones del sistema
-  operativo y reportes por rol. La recuperación de contraseña está fuera del
-  alcance del Diseño v2.
+- Integración local de Mongoose y sesión de servidor para Usuarios, Perfil,
+  Avatar, Escuelas y Carreras. Los datos ficticios se cargan por separado.
+- Pendientes de la integración del equipo: autorización específica de Cursos
+  y Catálogos por operación, alcance de cursos por director, Revisión persistida,
+  Google institucional, Gemini, notificaciones del sistema operativo y reportes.
+  La recuperación de contraseña está fuera del alcance del Diseño v2.
 
-[Documentación de Calidad de la segunda iteración](qa/cierre-iteracion2/matriz-trazabilidad.md).
+[Documentación de Calidad](qa/cierre-iteracion2/matriz-trazabilidad.md).
 
 ## JavaScript reutilizables
 

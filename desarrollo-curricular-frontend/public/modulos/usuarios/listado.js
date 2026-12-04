@@ -13,18 +13,18 @@ const ListadoUsuarios = {
     usuarios: [],
 
     generos: {
-        f: "Femenino",
-        m: "Masculino",
-        o: "Otro",
-        n: "Prefiero no indicarlo"
+        f: I18n.t("Femenino"),
+        m: I18n.t("Masculino"),
+        o: I18n.t("Otro"),
+        n: I18n.t("Prefiero no indicarlo")
     },
 
     roles: {
-        admin: "Administrador",
-        rectoria: "Rectoría",
-        vice: "Vicerrectoría",
-        dc: "Desarrollo Curricular",
-        dir: "Dirección de Escuela / Carrera"
+        admin: I18n.t("Administrador"),
+        rectoria: I18n.t("Rectoría"),
+        vice: I18n.t("Vicerrectoría"),
+        dc: I18n.t("Desarrollo Curricular"),
+        dir: I18n.t("Dirección de Escuela / Carrera")
     },
 
     // Mostrar mensajes integrados en la interfaz.
@@ -50,16 +50,16 @@ const ListadoUsuarios = {
     formatearFecha(valor) {
 
         if (!valor) {
-            return "No disponible";
+            return I18n.t("No disponible");
         }
 
         const fecha = new Date(valor);
 
         if (Number.isNaN(fecha.getTime())) {
-            return "No disponible";
+            return I18n.t("No disponible");
         }
 
-        return fecha.toLocaleDateString("es-CR");
+        return fecha.toLocaleDateString(I18n.locale);
     },
 
     // Crear una celda de la tabla.
@@ -67,7 +67,7 @@ const ListadoUsuarios = {
 
         const celda = document.createElement("td");
 
-        celda.textContent = valor || "No disponible";
+        celda.textContent = valor || I18n.t("No disponible");
 
         return celda;
     },
@@ -79,7 +79,7 @@ const ListadoUsuarios = {
 
         const acciones = document.createElement("div");
 
-        acciones.className = "d-flex flex-wrap gap-2";
+        acciones.className = "acciones-tabla d-flex flex-wrap flex-lg-nowrap align-items-center gap-1";
 
         // Botón editar usuario seleccionado.
         const enlaceEditar = document.createElement("a");
@@ -88,10 +88,10 @@ const ListadoUsuarios = {
             "editar.html?id=" +
             encodeURIComponent(usuario.id);
 
-        enlaceEditar.textContent = "Editar";
+        enlaceEditar.textContent = I18n.t("Modificar");
 
         enlaceEditar.className =
-            "btn btn-outline-primary btn-sm";
+            "btn btn-secondary btn-sm";
 
         acciones.appendChild(enlaceEditar);
 
@@ -102,10 +102,10 @@ const ListadoUsuarios = {
             "perfil.html?id=" +
             encodeURIComponent(usuario.id);
 
-        enlacePerfil.textContent = "Ver perfil";
+        enlacePerfil.textContent = I18n.t("Ver perfil");
 
         enlacePerfil.className =
-            "btn btn-outline-secondary btn-sm";
+            "btn btn-secondary btn-sm";
 
         acciones.appendChild(enlacePerfil);
 
@@ -114,7 +114,9 @@ const ListadoUsuarios = {
             const activo = usuario.activo !== false;
             botonEstado.type = "button";
             botonEstado.className = activo ? "btn btn-outline-danger btn-sm" : "btn btn-outline-success btn-sm";
-            botonEstado.textContent = activo ? "Inactivar" : "Activar";
+            botonEstado.textContent = activo ? I18n.t("Desactivar") : I18n.t("Activar");
+            botonEstado.disabled = this.ultimoAdminId === usuario.id;
+            if (botonEstado.disabled) botonEstado.setAttribute("aria-describedby", "advertencia-ultimo-admin");
             botonEstado.dataset.usuarioEstado = usuario.id;
             botonEstado.addEventListener("click", () => this.abrirConfirmacionEstado(usuario));
             acciones.appendChild(botonEstado);
@@ -127,6 +129,9 @@ const ListadoUsuarios = {
 
     // Construir la tabla de usuarios.
     renderizarTabla(usuarios) {
+        const administradores = this.usuarios.filter(usuario => usuario.rol === "admin" && usuario.activo !== false);
+        this.ultimoAdminId = administradores.length === 1 ? administradores[0].id : null;
+        document.getElementById("advertencia-ultimo-admin").hidden = !this.ultimoAdminId;
 
         const tabla = document.getElementById("tabla-usuarios");
 
@@ -140,17 +145,17 @@ const ListadoUsuarios = {
 
             const valores = [
 
-                usuario.nombre || "No disponible",
+                usuario.nombre || I18n.t("No disponible"),
 
-                usuario.correo || "No disponible",
+                usuario.correo || I18n.t("No disponible"),
 
                 this.generos[usuario.genero] ||
                     usuario.genero ||
-                    "No disponible",
+                    I18n.t("No disponible"),
 
                 this.roles[usuario.rol] ||
                     usuario.rol ||
-                    "No disponible",
+                    I18n.t("No disponible"),
 
                 this.formatearFecha(usuario.fechaRegistro)
             ];
@@ -167,7 +172,7 @@ const ListadoUsuarios = {
             const indicador = document.createElement("span");
             const activo = usuario.activo !== false;
             indicador.className = activo ? "badge text-bg-success" : "badge text-bg-secondary";
-            indicador.textContent = activo ? "Activo" : "Inactivo";
+            indicador.textContent = activo ? I18n.t("Activo") : I18n.t("Inactivo");
             estado.appendChild(indicador);
             fila.append(estado, this.crearAcciones(usuario));
 
@@ -206,27 +211,27 @@ const ListadoUsuarios = {
         if (this.usuarios.length === 0) {
 
             this.mostrarMensaje(
-                "No existen usuarios registrados.",
+                I18n.t("No existen usuarios registrados."),
                 "info"
             );
 
         } else if (encontrados.length === 0) {
 
             this.mostrarMensaje(
-                "No se encontraron usuarios que coincidan con la búsqueda.",
+                I18n.t("No se encontraron usuarios que coincidan con la búsqueda."),
                 "info"
             );
 
         } else if (busqueda) {
 
             this.mostrarMensaje(
-                `Usuarios encontrados: ${encontrados.length}`
+                I18n.t("Usuarios encontrados: {0}", encontrados.length)
             );
 
         } else {
 
             this.mostrarMensaje(
-                `Total de usuarios registrados: ${this.usuarios.length}`
+                I18n.t("Total de usuarios registrados: {0}", this.usuarios.length)
             );
         }
     },
@@ -244,10 +249,10 @@ const ListadoUsuarios = {
         this.abrirConfirmacionEstado = usuario => {
             seleccionado = usuario;
             const activar = usuario.activo === false;
-            const accion = activar ? "Activar" : "Inactivar";
-            texto.textContent = `¿Desea ${accion.toLowerCase()} a ${usuario.nombre}?`;
+            const accion = activar ? I18n.t("Activar") : I18n.t("Desactivar");
+            texto.textContent = I18n.t("¿Desea {0} a {1}?", accion.toLowerCase(), usuario.nombre);
             if (!activar && String(usuario.id) === String(sesion.id)) {
-                texto.textContent += " Está cambiando el estado de su propia cuenta.";
+                texto.textContent += I18n.t(" Está cambiando el estado de su propia cuenta.");
             }
             confirmar.textContent = accion;
             confirmar.className = activar ? "btn btn-success" : "btn btn-danger";
@@ -282,7 +287,7 @@ const ListadoUsuarios = {
                 const actualizado = await Api.actualizar(ruta, { activo });
                 this.usuarios = this.usuarios.map(item => item.id === usuario.id ? actualizado : item);
                 this.filtrarUsuarios(buscador.value);
-                Notificacion.mostrar("exito", activo ? "Usuario activado." : "Usuario inactivado.");
+                Notificacion.mostrar("exito", activo ? I18n.t("Usuario activado.") : I18n.t("Usuario inactivado."));
             } catch (error) {
                 mensajeError.textContent = error.message;
                 mensajeError.hidden = false;
@@ -297,6 +302,7 @@ const ListadoUsuarios = {
 
     // Inicializar el listado.
     async iniciar() {
+        if (!await Autenticacion.listo) return;
 
         const tabla = document.getElementById("tabla-usuarios");
 
@@ -305,6 +311,13 @@ const ListadoUsuarios = {
         const mensaje = document.getElementById("mensaje");
 
         if (!tabla || !buscador || !mensaje) {
+            return;
+        }
+
+        const sesion = Autenticacion.obtenerSesion();
+        if (sesion?.rol !== "admin") {
+            this.mostrarMensaje(I18n.t("Solo un administrador puede gestionar usuarios."), "danger");
+            buscador.disabled = true;
             return;
         }
 
@@ -327,8 +340,8 @@ const ListadoUsuarios = {
             return;
         }
 
-        const sesion = Autenticacion.obtenerSesion();
-        if (sesion?.rol === "admin") this.prepararCambioEstado(buscador, sesion);
+        document.getElementById("registrar-nuevo-usuario").classList.remove("d-none");
+        this.prepararCambioEstado(buscador, sesion);
 
         // Mostrar todos los usuarios inicialmente.
         this.filtrarUsuarios("");

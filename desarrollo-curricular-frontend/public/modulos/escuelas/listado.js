@@ -62,9 +62,9 @@ const ListadoEscuelas = {
 
         contador.textContent = filtrando
 
-            ? `Mostrando ${coincidencias} de ${total} escuelas registradas.`
+            ? I18n.t("Mostrando {0} de {1} escuelas registradas.", coincidencias, total)
 
-            : `Total de escuelas registradas: ${total}`;
+            : I18n.t("Total de escuelas registradas: {0}", total);
     },
 
     // Mostrar una fila informativa cuando no existan datos.
@@ -110,7 +110,7 @@ const ListadoEscuelas = {
             const celda = fila.insertCell();
 
             celda.textContent =
-                valor || "No disponible";
+                valor || I18n.t("No disponible");
 
         });
 
@@ -119,6 +119,7 @@ const ListadoEscuelas = {
 
         // Acciones disponibles.
         const celdaAcciones = fila.insertCell();
+        if (!this.esAdmin) return;
 
         const enlaceModificar =
             document.createElement("a");
@@ -126,7 +127,7 @@ const ListadoEscuelas = {
         enlaceModificar.className =
             "btn btn-secondary btn-sm";
 
-        enlaceModificar.textContent = "Modificar";
+        enlaceModificar.textContent = I18n.t("Modificar");
 
         enlaceModificar.href =
             "formulario.html?codigo=" +
@@ -136,17 +137,14 @@ const ListadoEscuelas = {
 
             "aria-label",
 
-            "Modificar escuela " +
-            (escuela.nombre || escuela.codigo)
+            I18n.t("Modificar escuela {0}", escuela.nombre || escuela.codigo)
 
         );
 
         const acciones = document.createElement("div");
-        acciones.className = "d-flex flex-wrap gap-2";
+        acciones.className = "acciones-tabla d-flex flex-wrap flex-lg-nowrap align-items-center gap-1";
         acciones.append(enlaceModificar);
-        if (escuela.activo !== false) {
-            acciones.append(EstadoCurricular.botonDesactivar("escuelas", escuela, indicador));
-        }
+        acciones.append(EstadoCurricular.botonCambiarEstado("escuelas", escuela, indicador));
         celdaAcciones.append(acciones);
     },
 
@@ -199,7 +197,7 @@ const ListadoEscuelas = {
         if (escuelas.length === 0) {
 
             this.mostrarFilaVacia(
-                "No hay escuelas registradas."
+                I18n.t("No hay escuelas registradas.")
             );
 
             return;
@@ -210,14 +208,14 @@ const ListadoEscuelas = {
 
             this.mostrarMensaje(
 
-                "No se encontraron escuelas con ese criterio.",
+                I18n.t("No se encontraron escuelas con ese criterio."),
 
                 "info"
 
             );
 
             this.mostrarFilaVacia(
-                "No hay resultados para mostrar."
+                I18n.t("No hay resultados para mostrar.")
             );
 
             return;
@@ -233,6 +231,11 @@ const ListadoEscuelas = {
 
     // Inicializar el módulo.
     async iniciar() {
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
+        this.esAdmin = sesion.rol === "admin";
+        document.querySelector('a[href="formulario.html"]')?.toggleAttribute("hidden", !this.esAdmin);
+
 
         const tabla = document.getElementById(
             "tablaEscuelas"
@@ -273,12 +276,12 @@ const ListadoEscuelas = {
             );
 
             this.mostrarFilaVacia(
-                "Información no disponible."
+                I18n.t("Información no disponible.")
             );
 
             document.getElementById(
                 "totalEscuelas"
-            ).textContent = "Total no disponible.";
+            ).textContent = I18n.t("Total no disponible.");
 
             buscador.disabled = true;
 

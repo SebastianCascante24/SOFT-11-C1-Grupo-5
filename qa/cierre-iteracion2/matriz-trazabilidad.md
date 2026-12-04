@@ -1,5 +1,27 @@
 # Matriz de trazabilidad de Manuela Arce Elizondo
 
+Los resultados de las filas originales corresponden al cierre individual en demo. La reevaluación en [MongoDB y sesión de servidor](ejecucion-final.md#reejecución-con-mongodb-y-sesión-de-servidor) sustituye los bloqueos de esas filas únicamente para los escenarios efectivamente repetidos.
+
+| Historias y requisitos | Casos repetidos o cubiertos en la integración | Resultado vigente |
+| --- | --- | --- |
+| D-HU-01, 04 y 05 / RF-01, 08 y 09 | D-CP-01 a 08. E-CP-01, 02, 09, 10, 75 | Alta, validaciones, duplicidad, listado y edición probados con una sesión real y persistencia MongoDB. El listado administrativo deniega otros roles. |
+| D-HU-02, 03, 06, 08 y 09 / RF-06, 07, 10, 12 y 13 | E-CP-07, 08, 11, 13, 14, 77 y 78 para los módulos intervenidos | Login de los cinco roles, rechazo de credenciales, cuenta inactiva, salida, revocación aun tras reactivar, cambio de rol en sesión y denegaciones comprobadas. E-CP-07 se registró separando decisión y mensaje público. Queda pendiente el alcance por rol de Cursos y Catálogos. |
+| Perfil y avatar / RF-03 a 05 | E-CP-04 a 06 y alcance de E-CP-79 | Consulta y edición propias con cookie real. Persistencia del avatar tras recarga y protección de atributos administrativos. |
+| D-HU-10 a 17 / RF-14 a 22 y RF-24 | D-CP-11 a 19. E-CP-15 a 22 y 24 | Gestión curricular, director activo e histórico, permisos administrativos, filtros, bajas y restricciones comprobados en MongoDB aislado. |
+| D-HU-05, 12 y 16 | D-CP-29 | Pérdida de conexión probada en una escritura de perfil. La API devuelve error y al restablecer la base se conserva el dato previo. |
+| D-HU-09 | D-CP-30 | Rechazo de peticiones directas sin sesión o rol autorizado en Usuarios, Escuelas y Carreras. |
+| Seed, RF-23 y RF-45 | QA-07, E-CP-23 y 40 | Seed validado con modelos y almacén compartidos. Relaciones de Cursos comprobadas en los escenarios ejercitados. E-CP-23 continúa pendiente. |
+
+### Aceptación del 4 de diciembre de 2026
+
+| Alcance | Criterio y estado |
+| --- | --- |
+| D-HU-13 y D-HU-17 / RF-17 y 24 / E-CP-18 y 24 | Baja lógica confirmada y persistente. QA-11 y QA-12 agregan reactivación complementaria. El servidor deniega a usuarios sin permiso e impide que una carrera se reactive mientras su escuela esté inactiva. |
+| E-CP-73 y E-CP-82 / RNF-06 y 15 | QA-12 verificó altura, alineación y espaciado comunes, un renglón en escritorio y desplazamiento dentro de la tabla en móvil. |
+| QA-13 | Criterio adicional del selector existente. Inglés y español, navegación y recarga, mensajes, modales y conservación de valores internos y datos registrados. La traducción del contenido de Cursos, Revisión y Catálogos se coordina con los responsables. |
+
+Consultar el [informe de aceptación](ejecucion-final.md#aceptación-visual-reactivación-e-idioma) y el [registro de defectos](defectos-y-propuesta.md).
+
 **Segunda iteración · 3 de diciembre de 2026**
 
 Fuentes: [Diseño v2 §§8–9](../../Documentos/Documento%20de%20Diseño%20v2%20Grupo%20%235.docx), [ERS §§5–7](../../Documentos/ERS%20Grupo%20%235.docx) y [Excel, hoja Casos de Prueba v2](../../Documentos/Casos%20de%20prueba%20v2.xlsx). El [Diseño de primera iteración](../../Documentos/Documento%20de%20Diseño%20Grupo%20%235.docx) y la [presentación](../../Documentos/Proyecto%20Integrador%20Grupo%205.pdf) respaldan el contexto de Calidad. La asignación individual se toma del Diseño v2 §9.3.

@@ -30,3 +30,44 @@
 ## Incidencias de la automatización
 
 El primer intento de los casos nuevos señaló dos falsos fallos. La búsqueda de Usuarios anuncia el estado vacío en un mensaje separado de la tabla. El verificador inicial de ARIA interpretó dos IDs válidos como un único ID. Se ajustaron las aserciones del ejecutor y se repitió la suite en ambos navegadores. Se registran como correcciones de la prueba.
+
+## Reejecución con MongoDB y sesión de servidor
+
+**Resultado:** 12 grupos aprobados, cero fallos en la ejecución final. Se usó MongoDB local con base aislada, usuarios ficticios, la API real, cookies de sesión y Chrome. La prueba de caída de la base utilizó una instancia distinta de la que quedó disponible para pruebas manuales. [Transcripción](evidencias/integracion-oficial.txt)
+
+| Caso | Historia y criterio | Precondiciones, datos y pasos | Resultado esperado | Resultado obtenido y estado |
+| --- | --- | --- | --- | --- |
+| D-CP-01 a 08, E-CP-01/02/09/10 | D-HU-01/04/05. Crear, validar, listar y editar | Iniciar sesión con administrador ficticio. Enviar altas válidas, duplicadas y con datos inválidos. Editar y releer. | Alta visible, errores de campo, duplicado rechazado y edición persistida. | HTTP 201, 400 y 409 según el caso. Listado, lectura y edición verificados. Aprobado en integración. |
+| D-CP-09/10 y E-CP-07 | D-HU-02. Login con credenciales válidas o inválidas | Iniciar con las cinco cuentas. Repetir con contraseña incorrecta y una cuenta inactiva. | Usuarios activos entran. Las dos variantes inválidas se deniegan con igual mensaje público. | Cinco sesiones reales, HTTP 401 en ambas variantes y mensaje idéntico. Aprobado. La variante de campos vacíos conserva la validación de formulario y API; no se repitió como caso separado. |
+| E-CP-04 a 06 y E-CP-79 | RF-03 a 05. Perfil propio, avatar y datos privados | Autenticarse como dirección. Consultar perfil, cambiar nombre y avatar, intentar editar rol y abrir perfil ajeno. En Chrome editar teléfono y recargar. | Guardar cambios permitidos, conservar avatar y rechazar accesos y campos administrativos. | Perfil propio y avatar persistieron. La API rechazó accesos y atributos ajenos con 403. Aprobado en el alcance probado. |
+| E-CP-08/11/13/14/77/78 | D-HU-03/06/08/09. Cierre, estado y permisos | Tomar dos cookies ficticias de la misma cuenta, cambiar su rol, inactivar, reactivar y volver a iniciar. Probar acceso directo. | Aplicar rol actualizado y rechazar cookies previas y acceso sin permisos. | Rol actualizado en sesión. Cookies anteriores devuelven 401 aun tras reactivar. Logout invalida la cookie y el navegador vuelve al login. Denegaciones comprobadas para los módulos intervenidos. |
+| D-CP-11 a 19, E-CP-15 a 22/24 | D-HU-10 a 17. Escuelas, Carreras y directores | Crear, editar y consultar registros ficticios. Probar código duplicado, campos obligatorios, cambio a director activo, rechazo de director inactivo y búsqueda vacía. Intentar baja con dependencias y repetir sin ellas. | Validar datos, conservar referencias y restringir acciones según rol. | Duplicados y dependencias devuelven 409, datos inválidos 400, roles sin permiso 403. Se verificó la baja lógica y la consulta histórica. Aprobado en integración. |
+| D-CP-29 | Falla de MongoDB y conservación del dato | Detener solo MongoDB de QA. Intentar editar el perfil y reiniciar la misma instancia. | Error de servicio, sin confirmar escritura ni alterar dato previo. | HTTP 500 y dato previo intacto después de restablecer la conexión. Aprobado para edición de perfil. |
+| D-CP-30 | Acceso restringido directo en servidor | Acceder a rutas administrativas sin cookie y con roles distintos de administrador. | HTTP 401 sin sesión y 403 con rol no autorizado. | Resultados observados en Usuarios y escrituras curriculares ejercitadas. Aprobado en ese alcance. |
+| QA-07 y E-CP-75 | Seed idempotente y contraseñas protegidas | Ejecutar dos veces usando `db.js`, los modelos y `almacen.js`. Verificar relaciones, tipos y login de las cinco cuentas. Probar colisión de correo y administrador inactivo. | 14 altas, cero al repetir, relaciones correctas y ausencia de credenciales en respuestas. Rechazos sin cambios existentes. | Resultado esperado observado. Aprobado. [Evidencia del seed](evidencias/seed-capa-almacenamiento.txt). |
+
+La autorización territorial de Cursos, los permisos específicos de Catálogos, el flujo de Revisión, OAuth y el despliegue con HTTPS siguen pendientes. E-CP-12 conserva evidencia del caso con un usuario anterior sin rol en la API JSON. En MongoDB el modelo exige ese campo.
+
+## Protección del último administrador
+
+Pruebas en un MongoDB local aislado distinto de la instancia usada para la evaluación manual. [Evidencia de regresión y escenarios nuevos](evidencias/proteccion-admin.txt)
+
+| Caso | Historia y criterio | Precondiciones y pasos | Esperado | Obtenido |
+| --- | --- | --- | --- | --- |
+| QA-08 | D-HU-06 y D-HU-08. Debe quedar una cuenta administradora activa. | Iniciar sesión con el único administrador ficticio. Intentar reducir su rol e inactivarlo por API. | HTTP 409 en ambas operaciones y sesión administrativa conservada. | Aprobado. Ambas operaciones se rechazaron y el rol de la sesión siguió siendo administrador. |
+| QA-09 | D-HU-07 a 09, E-CP-13. Cambio autorizado y permisos vigentes. | Promover una segunda cuenta. Usar su cookie anterior y lanzar dos cambios de rol paralelos, uno desde cada administrador sobre su propia cuenta. | La promoción se aplica sin iniciar sesión otra vez. Solo una de las dos bajas de rol puede concluir. | Aprobado. Una solicitud devolvió 200 y la otra 409. La cookie del usuario con rol inferior dejó de autorizar el listado y la del administrador restante conservó el acceso. |
+| QA-10 | D-HU-04 a 06 y D-HU-08/09. Controles visibles según permisos y explicación de acciones restringidas. | Abrir listado a 1440 px, consultar la edición del único administrador, promover una segunda cuenta y cambiar el propio rol en pantalla. | Acciones alineadas en una fila, alerta Bootstrap y controles protegidos. Tras la baja de rol, inicio sin menú Usuarios y enlace de registro oculto. | Aprobado en Chrome. Se verificaron la altura y alineación de los tres botones, ambas alertas y la actualización de navegación y permisos. |
+
+## Aceptación visual, reactivación e idioma
+
+**4 de diciembre de 2026.** MongoDB y sesiones reales en dos entornos locales aislados. Se ejecutaron 17 grupos en Chrome y 17 en Edge. La revisión visual de las capturas cubrió Escuelas en escritorio y Carreras en móvil con desplazamiento de la tabla. [Chrome](evidencias/aceptacion-chrome.txt) · [Edge](evidencias/aceptacion-edge.txt) · [Escuelas en escritorio](evidencias/aceptacion-escuelas-escritorio.png) · [Carreras en móvil](evidencias/aceptacion-carreras-movil.png)
+
+| Caso | Criterio y precondiciones | Procedimiento | Resultado observado |
+| --- | --- | --- | --- |
+| QA-11 | Reactivación complementaria a D-HU-13 y 17. Escuela y carrera ficticias sin cursos, con director válido. Sesión administrativa y sesión de Dirección. | Desactivar ambos registros, intentar reactivar la carrera con la escuela inactiva y reactivar la escuela con Dirección. Reactivar ambos correctamente con administración y releer. | HTTP 400 con escuela inactiva y 403 sin permiso. Las actualizaciones autorizadas persistieron y conservaron ID, director y escuela. |
+| QA-12 | Uniformidad de acciones, E-CP-73 y 82. Chrome y Edge, 1440 y 390 px. | Comparar altura, tipografía, separación y alineación. Confirmar bajas y altas de estado en modales. Recargar tras cada cambio, probar bloqueo de carrera y desplazar las tablas móviles. | Una fila de acciones por registro en escritorio. Tablas enfocables y desplazables en móvil. Botones y estados se actualizaron y persistieron. El bloqueo se explicó sin abrir un modal. |
+| QA-13 | Español e inglés como criterio complementario. Sesión real y nombres ficticios «Escuelas» y «Carreras». | Cambiar idioma, validar formulario, iniciar sesión, recorrer módulos, cancelar un modal, filtrar y recargar. Volver a español. | Se conservaron la preferencia y los valores internos, incluido el rol `admin`. Los nombres registrados permanecieron intactos. Se observaron títulos, validaciones, botones y mensajes traducidos. |
+
+La regresión cubrió inicio y cierre de sesión, permisos, protección del último administrador y relaciones académicas. El contenido propio de Cursos, Revisión y Catálogos está pendiente de localización.
+
+En la demo de los puertos 3000 y 4000, el comprobador de Chrome y Edge volvió a iniciar sesión y verificó que el perfil muestra la fecha de nacimiento con el formato inglés y conserva el valor guardado en la API.

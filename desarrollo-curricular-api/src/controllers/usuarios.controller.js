@@ -7,6 +7,20 @@ const COLECCION = 'usuarios';
 const ROLES = ['admin', 'rectoria', 'vice', 'dc', 'dir'];
 const AVATARES = ['👤', '👩‍💻', '👨‍💻', '🎓', '⭐', '🌿'];
 const GENEROS = ['f', 'm', 'o', 'n'];
+const MENSAJE_ULTIMO_ADMIN = 'Debe quedar al menos un administrador activo. Active o asigne otro administrador antes de cambiar este rol o estado.';
+
+async function esUltimoAdminActivo(usuario) {
+    if (usuario?.rol !== 'admin' || usuario.activo === false) return false;
+    const usuarios = await almacen.listar(COLECCION);
+    return !usuarios.some(otro => otro.id !== usuario.id && otro.rol === 'admin' && otro.activo !== false);
+}
+
+function rechazarRetiroAdmin(res, campo) {
+    return res.status(409).json({
+        mensaje: MENSAJE_ULTIMO_ADMIN,
+        errores: { [campo]: MENSAJE_ULTIMO_ADMIN }
+    });
+}
 
 // Campos permitidos en las respuestas.
 function limpiarUsuario(usuario) {
@@ -214,7 +228,7 @@ async function buscar(req, res) {
             });
         }
 
-        res.json(limpiarUsuario(usuario));
+        res.json({ ...limpiarUsuario(usuario), ultimoAdminActivo: await esUltimoAdminActivo(usuario) });
     } catch (error) {
         console.error(error);
 
@@ -279,10 +293,14 @@ async function crear(req, res) {
 }
 
 // Actualizar un usuario existente.
-async function actualizar(req, res) {
+async function actualizar(req, res, perfil = false) {
     try {
-        const id = req.params.id;
+        const id = perfil ? req.usuario.id : req.params.id;
         const cuerpo = req.body || {};
+        const camposPerfil = ['nombre', 'telefono', 'correoPersonal', 'nacimiento', 'genero', 'avatar'];
+        if (perfil && Object.keys(cuerpo).some(campo => !camposPerfil.includes(campo))) {
+            return res.status(403).json({ mensaje: 'El perfil solo permite editar los datos personales y el avatar.' });
+        }
 
         if (Object.hasOwn(cuerpo, 'activo')) {
             return res.status(400).json({
@@ -336,6 +354,10 @@ async function actualizar(req, res) {
                 mensaje: 'Revise los datos ingresados.',
                 errores
             });
+        }
+
+        if (!perfil && datos.rol !== 'admin' && await esUltimoAdminActivo(usuario)) {
+            return rechazarRetiroAdmin(res, 'rol');
         }
 
         const duplicados = await validarDuplicados(datos, id);
@@ -392,8 +414,13 @@ async function cambiarEstado(req, res) {
     }
 
     try {
+        if (!activo) {
+            const previo = await almacen.buscar(COLECCION, 'id', req.params.id);
+            if (await esUltimoAdminActivo(previo)) return rechazarRetiroAdmin(res, 'activo');
+        }
         const usuario = await almacen.actualizar(COLECCION, 'id', req.params.id, {
             activo,
+            ...(!activo ? { versionSesion: crypto.randomUUID() } : {}),
             fechaModificacion: new Date().toISOString()
         });
         if (!usuario) {
@@ -412,5 +439,7 @@ module.exports = {
     buscar,
     crear,
     actualizar,
+    consultarPerfil: (req, res) => res.json(limpiarUsuario(req.usuario)),
+    actualizarPerfil: (req, res) => actualizar(req, res, true),
     cambiarEstado
 };

@@ -68,6 +68,21 @@ h1 {
   min-height: 42px;
 }
 
+.acciones-tabla .btn {
+  height: 32px;
+  min-height: 32px;
+  min-width: 4.75rem;
+  font-size: .875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.acciones-tabla .btn[aria-disabled="true"] {
+  opacity: .65;
+}
+
 .btn-primary {
   --bs-btn-bg: var(--azul-principal);
   --bs-btn-border-color: var(--azul-principal);

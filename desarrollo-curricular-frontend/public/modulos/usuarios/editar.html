@@ -209,7 +209,7 @@
 
                                 <select id="editar-rol"
                                         class="form-select"
-                                        aria-describedby="error-editar-rol"
+                                        aria-describedby="error-editar-rol advertencia-rol-admin"
                                         required>
 
                                     <option value="">
@@ -227,6 +227,10 @@
                                 <div id="error-editar-rol"
                                      class="invalid-feedback">
                                 </div>
+
+                                <p id="advertencia-rol-admin" class="alert alert-warning py-2 mt-2 mb-0" role="status" hidden>
+                                    Debe quedar al menos un administrador activo. Active o asigne otro administrador para cambiar este rol.
+                                </p>
 
                             </div>
 
@@ -259,8 +263,8 @@
 
     <!-- Dependencias compartidas -->
     <script src="../../bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="../../js/nucleo/idioma.js"></script>
     <script src="../../js/componentes/layout.js"></script>
-    <script src="../../js/nucleo/almacenamiento.js"></script>
     <script src="../../js/nucleo/api.js"></script>
     <script src="../../js/nucleo/enrutador.js"></script>
     <script src="../../js/nucleo/autenticacion.js"></script>

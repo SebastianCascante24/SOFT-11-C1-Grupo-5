@@ -11,6 +11,7 @@ const RUTA_LOGIN = (location.pathname.includes('/modulos/') ? '../../' : '') + '
 //   ruta:   el final de la direccion, por ejemplo '/cursos'
 //   datos:  el objeto que se envia; solo con POST y PUT
 async function pedirApi(metodo, ruta, datos) {
+    const traducir = texto => typeof I18n === "undefined" ? texto : I18n.t(texto);
     // Prepara las opciones de la peticion.
     //    credentials: 'include' envia la cookie de sesion en cada peticion.
     const opciones = { method: metodo, headers: {}, credentials: 'include' };
@@ -24,7 +25,7 @@ async function pedirApi(metodo, ruta, datos) {
     try {
         respuesta = await fetch(URL_API + ruta, opciones);
     } catch (error) {
-        throw new Error('No se pudo conectar con la API');
+        throw new Error(traducir('No se pudo conectar con la API'));
     }
 
     // Convierte el cuerpo de la respuesta en un objeto.
@@ -37,9 +38,10 @@ async function pedirApi(metodo, ruta, datos) {
     }
 
     if (!respuesta.ok) {
-        const error = new Error(contenido.mensaje || "Ocurrió un error");
+        const error = new Error(traducir(contenido.mensaje || "Ocurrió un error"));
         error.estado = respuesta.status;
-        error.errores = contenido.errores || {};
+        error.errores = Object.fromEntries(Object.entries(contenido.errores || {})
+            .map(([campo, mensaje]) => [campo, traducir(mensaje)]));
         throw error;
     }
 

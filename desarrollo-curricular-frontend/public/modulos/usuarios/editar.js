@@ -111,7 +111,7 @@ const EditarUsuario = {
             }
         });
 
-        this.mostrarMensaje("Revise los campos señalados.");
+        this.mostrarMensaje(I18n.t("Revise los campos señalados."));
 
         const primerCampo = Object.keys(errores)[0];
 
@@ -127,29 +127,29 @@ const EditarUsuario = {
         const errores = {};
 
         if (!/^[A-Za-z0-9-]{5,20}$/.test(datos.identificacion)) {
-            errores["editar-identificacion"] = "Ingrese de 5 a 20 letras, números o guiones.";
+            errores["editar-identificacion"] = I18n.t("Ingrese de 5 a 20 letras, números o guiones.");
         }
 
         // Validación del nombre completo.
         if (!datos.nombre) {
 
             errores["editar-nombre"] =
-                "Ingrese el nombre completo.";
+                I18n.t("Ingrese el nombre completo.");
 
         } else if (datos.nombre.length > 80) {
 
             errores["editar-nombre"] =
-                "Máximo 80 caracteres.";
+                I18n.t("Máximo 80 caracteres.");
 
         } else if (datos.nombre.split(/\s+/).length < 2) {
 
             errores["editar-nombre"] =
-                "Debe ingresar al menos un nombre y un apellido.";
+                I18n.t("Debe ingresar al menos un nombre y un apellido.");
 
         } else if (!/^[\p{L}]+(?:[ '’-][\p{L}]+)*$/u.test(datos.nombre)) {
 
             errores["editar-nombre"] =
-                "El nombre solo puede contener letras, espacios, apóstrofes y guiones.";
+                I18n.t("El nombre solo puede contener letras, espacios, apóstrofes y guiones.");
         }
 
         // Validación del correo institucional.
@@ -160,7 +160,7 @@ const EditarUsuario = {
         ) {
 
             errores["editar-correo"] =
-                "Ingrese un correo válido.";
+                I18n.t("Ingrese un correo válido.");
 
         }
 
@@ -171,44 +171,45 @@ const EditarUsuario = {
         if (!/^\+?\d{8,15}$/.test(telefonoLimpio)) {
 
             errores["editar-telefono"] =
-                "Ingrese un teléfono válido de 8 a 15 dígitos.";
+                I18n.t("Ingrese un teléfono válido de 8 a 15 dígitos.");
         }
 
         // Validación de la fecha de nacimiento.
         if (!datos.nacimiento) {
 
             errores["editar-nacimiento"] =
-                "Ingrese la fecha de nacimiento.";
+                I18n.t("Ingrese la fecha de nacimiento.");
 
         } else if (!this.esFechaValida(datos.nacimiento)) {
 
             errores["editar-nacimiento"] =
-                "Ingrese una fecha de nacimiento válida.";
+                I18n.t("Ingrese una fecha de nacimiento válida.");
 
         } else if (!this.esMayorDeEdad(datos.nacimiento)) {
 
             errores["editar-nacimiento"] =
-                "El usuario debe tener al menos 18 años.";
+                I18n.t("El usuario debe tener al menos 18 años.");
         }
 
         // Validación del género.
-        if (!["f", "m", "o", "n"].includes(datos.genero)) {
+        if (!["f", "m", I18n.t("o"), "n"].includes(datos.genero)) {
 
             errores["editar-genero"] =
-                "Seleccione una opción válida.";
+                I18n.t("Seleccione una opción válida.");
         }
 
         // Validación del rol.
         if (!["admin", "rectoria", "vice", "dc", "dir"].includes(datos.rol)) {
 
             errores["editar-rol"] =
-                "Seleccione un rol válido.";
+                I18n.t("Seleccione un rol válido.");
         }
 
         return errores;
     },
 
     async iniciar() {
+        if (!await Autenticacion.listo) return;
 
         const formulario =
             document.getElementById("form-editar-usuario");
@@ -233,7 +234,7 @@ const EditarUsuario = {
         if (!sesion || sesion.rol !== "admin") {
 
             this.mostrarMensaje(
-                "Solo el administrador puede modificar usuarios."
+                I18n.t("Solo el administrador puede modificar usuarios.")
             );
 
             if (botonGuardar) {
@@ -247,7 +248,7 @@ const EditarUsuario = {
         let usuario;
         botonGuardar.disabled = true;
         try {
-            if (!id) throw new Error("Indique el usuario que desea editar.");
+            if (!id) throw new Error(I18n.t("Indique el usuario que desea editar."));
             usuario = await Api.obtener(ruta);
         } catch (error) {
             this.mostrarMensaje(error.message);
@@ -272,8 +273,12 @@ const EditarUsuario = {
         document.getElementById("editar-genero").value =
             usuario.genero || "";
 
-        document.getElementById("editar-rol").value =
-            usuario.rol || "";
+        const campoRol = document.getElementById("editar-rol");
+        campoRol.value = usuario.rol || "";
+        if (usuario.ultimoAdminActivo) {
+            campoRol.disabled = true;
+            document.getElementById("advertencia-rol-admin").hidden = false;
+        }
 
         // Restringir el calendario a mayores de edad.
         const campoNacimiento =
@@ -321,7 +326,7 @@ const EditarUsuario = {
             if (!sesionActual || sesionActual.rol !== "admin") {
 
                 this.mostrarMensaje(
-                    "No tiene permisos para realizar esta operación."
+                    I18n.t("No tiene permisos para realizar esta operación.")
                 );
 
                 return;
@@ -346,8 +351,7 @@ const EditarUsuario = {
                 genero: document.getElementById("editar-genero")
                     .value,
 
-                rol: document.getElementById("editar-rol")
-                    .value
+                rol: campoRol.value
             };
 
             const errores = this.validar(datos);
@@ -361,15 +365,21 @@ const EditarUsuario = {
 
             if (usuario.correoPersonal === datos.correo) {
                 this.mostrarErrores({
-                    "editar-correo": "El correo institucional debe ser diferente del personal."
+                    "editar-correo": I18n.t("El correo institucional debe ser diferente del personal.")
                 });
                 return;
             }
 
             guardando = true;
             botonGuardar.disabled = true;
+            let destino = "listado.html";
             try {
-                await Api.actualizar(ruta, datos);
+                const actualizado = await Api.actualizar(ruta, datos);
+                if (actualizado.id === sesionActual.id && actualizado.rol !== sesionActual.rol) {
+                    await Autenticacion.cargarSesion();
+                    Autenticacion.actualizarEncabezado();
+                    if (actualizado.rol !== "admin") destino = "../../index.html";
+                }
             } catch (error) {
                 guardando = false;
                 botonGuardar.disabled = false;
@@ -382,7 +392,7 @@ const EditarUsuario = {
             // Mostrar confirmación antes de redirigir.
             this.mostrarMensaje(
 
-                "Usuario actualizado correctamente. Redirigiendo al listado...",
+                I18n.t("Usuario actualizado correctamente."),
 
                 "success"
 
@@ -391,7 +401,7 @@ const EditarUsuario = {
             // Regresar automáticamente al listado.
             setTimeout(() => {
 
-                window.location.href = "listado.html";
+                window.location.href = destino;
 
             }, 1500);
 

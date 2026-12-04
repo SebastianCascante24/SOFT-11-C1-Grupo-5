@@ -76,7 +76,7 @@ const ListadoCarreras = {
 
         opcionInicial.value = "";
 
-        opcionInicial.textContent = "Todas las escuelas";
+        opcionInicial.textContent = I18n.t("Todas las escuelas");
 
         filtro.replaceChildren(opcionInicial);
 
@@ -132,9 +132,9 @@ const ListadoCarreras = {
 
         contador.textContent = filtrando
 
-            ? `Mostrando ${coincidencias} de ${this.carreras.length} carreras registradas.`
+            ? I18n.t("Mostrando {0} de {1} carreras registradas.", coincidencias, this.carreras.length)
 
-            : `Total de carreras registradas: ${this.carreras.length}`;
+            : I18n.t("Total de carreras registradas: {0}", this.carreras.length);
     },
 
     // Crear una fila de la tabla.
@@ -166,9 +166,9 @@ const ListadoCarreras = {
 
             carrera.nombre,
 
-            escuela?.nombre || "Escuela no disponible",
+            escuela?.nombre || I18n.t("Escuela no disponible"),
 
-            director?.nombre || carrera.director || "Director no disponible"
+            director?.nombre || carrera.director || I18n.t("Director no disponible")
 
         ];
 
@@ -177,7 +177,7 @@ const ListadoCarreras = {
             const celda = fila.insertCell();
 
             celda.textContent =
-                valor || "No disponible";
+                valor || I18n.t("No disponible");
 
         });
 
@@ -186,19 +186,20 @@ const ListadoCarreras = {
 
         // Contenedor de acciones.
         const celdaAcciones = fila.insertCell();
+        if (!this.esAdmin) return;
 
         const acciones = document.createElement("div");
 
         acciones.className =
-            "d-flex flex-wrap gap-2";
+            "acciones-tabla d-flex flex-wrap flex-lg-nowrap align-items-center gap-1";
 
         // Acción para modificar la carrera.
         const modificar = document.createElement("a");
 
        modificar.className =
-    "btn btn-secondary btn-sm d-inline-flex align-items-center justify-content-center px-3 py-2";
+    "btn btn-secondary btn-sm";
 
-        modificar.textContent = "Modificar carrera";
+        modificar.textContent = I18n.t("Modificar");
 
         modificar.href =
             "formulario.html?codigo=" +
@@ -208,7 +209,7 @@ const ListadoCarreras = {
 
             "aria-label",
 
-            "Modificar carrera " + carrera.nombre
+            I18n.t("Modificar carrera {0}", carrera.nombre)
 
         );
 
@@ -220,16 +221,16 @@ const ListadoCarreras = {
         cambiarDirector.dataset.carreraDirector = carrera.codigo;
 
         cambiarDirector.className =
-    "btn btn-secondary btn-sm d-inline-flex align-items-center justify-content-center px-3 py-2";
+    "btn btn-secondary btn-sm";
 
         cambiarDirector.textContent =
-            "Cambiar director";
+            I18n.t("Cambiar director");
 
         cambiarDirector.setAttribute(
 
             "aria-label",
 
-            "Cambiar director de " + carrera.nombre
+            I18n.t("Cambiar director de {0}", carrera.nombre)
 
         );
 
@@ -244,9 +245,10 @@ const ListadoCarreras = {
             cambiarDirector
         );
 
-        if (carrera.activo !== false) {
-            acciones.append(EstadoCurricular.botonDesactivar("carreras", carrera, indicador));
-        }
+        const impedimento = !escuela || escuela.activo === false
+            ? I18n.t("Active la escuela asociada antes de activar esta carrera.")
+            : "";
+        acciones.append(EstadoCurricular.botonCambiarEstado("carreras", carrera, indicador, impedimento));
         celdaAcciones.append(acciones);
     },
 
@@ -313,7 +315,7 @@ const ListadoCarreras = {
         if (this.carreras.length === 0) {
 
             this.mostrarFilaVacia(
-                "No hay carreras registradas."
+                I18n.t("No hay carreras registradas.")
             );
 
             return;
@@ -323,14 +325,14 @@ const ListadoCarreras = {
 
             this.mostrarMensaje(
 
-                "No se encontraron carreras con los criterios seleccionados.",
+                I18n.t("No se encontraron carreras con los criterios seleccionados."),
 
                 "info"
 
             );
 
             this.mostrarFilaVacia(
-                "No hay resultados para mostrar."
+                I18n.t("No hay resultados para mostrar.")
             );
 
             return;
@@ -414,7 +416,7 @@ const ListadoCarreras = {
         opcionInicial.value = "";
 
         opcionInicial.textContent =
-            "Seleccione un director";
+            I18n.t("Seleccione un director");
 
         selector.replaceChildren(opcionInicial);
 
@@ -473,7 +475,7 @@ const ListadoCarreras = {
 
                 this.mostrarErrorModal(
 
-                    "No hay usuarios disponibles con rol de director."
+                    I18n.t("No hay usuarios disponibles con rol de director.")
 
                 );
 
@@ -489,7 +491,7 @@ const ListadoCarreras = {
 
             this.mostrarErrorModal(
 
-                "No fue posible cargar los directores disponibles."
+                I18n.t("No fue posible cargar los directores disponibles.")
 
             );
 
@@ -543,7 +545,7 @@ const ListadoCarreras = {
                 );
 
                 error.textContent =
-                    "Seleccione un director válido.";
+                    I18n.t("Seleccione un director válido.");
 
                 selector.focus();
 
@@ -562,7 +564,7 @@ const ListadoCarreras = {
 
             this.mostrarMensaje(
 
-                "Director de carrera actualizado correctamente.",
+                I18n.t("Director de carrera actualizado correctamente."),
 
                 "success"
 
@@ -589,6 +591,11 @@ const ListadoCarreras = {
 
     // Inicializar el listado.
     async iniciar() {
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
+        this.esAdmin = sesion.rol === "admin";
+        document.querySelector('a[href="formulario.html"]')?.toggleAttribute("hidden", !this.esAdmin);
+
 
         const tabla = document.getElementById(
             "tabla-carreras"
@@ -644,12 +651,12 @@ const ListadoCarreras = {
             );
 
             this.mostrarFilaVacia(
-                "Información no disponible."
+                I18n.t("Información no disponible.")
             );
 
             document.getElementById(
                 "total-carreras"
-            ).textContent = "Total no disponible.";
+            ).textContent = I18n.t("Total no disponible.");
 
             buscador.disabled = true;
 

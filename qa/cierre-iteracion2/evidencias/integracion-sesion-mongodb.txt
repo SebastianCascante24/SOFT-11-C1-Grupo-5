@@ -1,0 +1,10 @@
+﻿PASS MongoDB y seed idempotente: nueve colecciones, catorce documentos, modelos y relaciones BSON
+PASS Login real de cinco roles, cookie HttpOnly, perfil del titular y permisos administrativos
+PASS Perfil propio, avatar, restricciones de escritura y aislamiento entre usuarios
+PASS Cambios de rol efectivos durante una sesión existente
+PASS Inicio inválido, inactivación, reactivación, revocación de cookie previa y logout
+PASS Escuelas y Carreras con Mongoose: director por ID, bajas lógicas, historia y persistencia
+PASS Regresión de cursos y catálogos, origen no permitido y ausencia de datos de sesión en caché
+PASS Chrome: sesión real, listado de Usuarios, perfil y avatar tras recargar, salida y redirección
+PASS Chrome: dirección consulta Escuelas y Carreras, perfil propio y menú sin gestión de Usuarios
+TOTAL aprobados=9 fallidos=0

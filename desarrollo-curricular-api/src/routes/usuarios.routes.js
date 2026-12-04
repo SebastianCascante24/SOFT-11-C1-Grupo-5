@@ -1,18 +1,22 @@
 const express = require('express');
 const controlador = require('../controllers/usuarios.controller');
 const encolarOperacionCurricular = require('../data/operaciones-curriculares');
+const { requiereRol } = require('../middleware/autenticacion');
 
 const router = express.Router();
+const admin = requiereRol('admin');
 
-router.get('/', controlador.listar);
+router.get('/', admin, controlador.listar);
 router.get('/directores', controlador.listarDirectores);
-router.get('/:id', controlador.buscar);
+router.get('/perfil', controlador.consultarPerfil);
+router.get('/:id', admin, controlador.buscar);
 function encolar(controlador) {
     return (req, res, next) => encolarOperacionCurricular(() => controlador(req, res)).catch(next);
 }
 
-router.post('/', encolar(controlador.crear));
-router.put('/:id', encolar(controlador.actualizar));
-router.put('/:id/estado', encolar(controlador.cambiarEstado));
+router.post('/', admin, encolar(controlador.crear));
+router.put('/perfil', encolar(controlador.actualizarPerfil));
+router.put('/:id', admin, encolar(controlador.actualizar));
+router.put('/:id/estado', admin, encolar(controlador.cambiarEstado));
 
 module.exports = router;

@@ -10,6 +10,7 @@ const Modal = {
      * estiloConfirmar: 'primary' (por defecto) o 'danger' para acciones sensibles
      */
     confirmar({ titulo, mensaje, textoConfirmar = 'Aceptar', textoCancelar = 'Cancelar', estiloConfirmar = 'primary' }) {
+        const traducir = texto => typeof I18n === "undefined" ? texto : I18n.t(texto);
         return new Promise((resolver) => {
             const elemento = document.createElement('div');
             elemento.className = 'modal fade';
@@ -33,12 +34,13 @@ const Modal = {
                 </div>`;
 
             // textContent para que el texto nunca se interprete como HTML
-            elemento.querySelector('#modal-titulo').textContent = titulo;
-            elemento.querySelector('#modal-mensaje').textContent = mensaje;
+            elemento.querySelector('#modal-titulo').textContent = traducir(titulo);
+            elemento.querySelector('#modal-mensaje').textContent = traducir(mensaje);
+            elemento.querySelector('.btn-close').setAttribute('aria-label', traducir('Cerrar'));
             const botonCancelar = elemento.querySelector('.modal-footer .btn-secondary');
             const botonConfirmar = elemento.querySelector('[data-confirmar]');
-            botonCancelar.textContent = textoCancelar;
-            botonConfirmar.textContent = textoConfirmar;
+            botonCancelar.textContent = traducir(textoCancelar);
+            botonConfirmar.textContent = traducir(textoConfirmar);
 
             document.body.appendChild(elemento);
             const modal = new bootstrap.Modal(elemento);

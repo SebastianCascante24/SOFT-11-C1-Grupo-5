@@ -5,18 +5,10 @@
  * Proyecto Integrador - Grupo 5
  *
  * Migración a Bootstrap.
- * Prototipo académico: no almacena contraseñas.
+ * El servidor valida y almacena el hash de la contraseña.
  */
 
 const Usuarios = {
-    clave: "grupo5_usuarios",
-
-    // Lectura temporal para el login de demostración existente.
-    obtenerTodos() {
-        const datos = Almacenamiento.obtener(this.clave, []);
-        return Array.isArray(datos) ? datos : [];
-    },
-
     // Obtener la fecha máxima permitida: 18 años atrás.
     obtenerFechaMaximaNacimiento() {
         const hoy = new Date();
@@ -63,40 +55,40 @@ const Usuarios = {
         // Validación de identificación.
         if (!datos.identificacion) {
             errores["u-identificacion"] =
-                "Ingrese el número de identificación.";
+                I18n.t("Ingrese el número de identificación.");
 
         } else if (!/^[A-Za-z0-9-]{5,20}$/.test(datos.identificacion)) {
             errores["u-identificacion"] =
-                "La identificación debe tener entre 5 y 20 caracteres, usando letras, números o guiones.";
+                I18n.t("La identificación debe tener entre 5 y 20 caracteres, usando letras, números o guiones.");
 
         }
 
         // Validación del nombre.
         if (Validadores.estaVacio(datos.nombre)) {
             errores["u-nombre"] =
-                "Ingrese el nombre completo.";
+                I18n.t("Ingrese el nombre completo.");
 
         } else if (
             Validadores.superaLongitudMaxima(datos.nombre, 80)
         ) {
             errores["u-nombre"] =
-                "Máximo 80 caracteres.";
+                I18n.t("Máximo 80 caracteres.");
 
         } else if (datos.nombre.trim().split(/\s+/).length < 2) {
             errores["u-nombre"] =
-                "Debe ingresar al menos un nombre y un apellido.";
+                I18n.t("Debe ingresar al menos un nombre y un apellido.");
 
         } else if (
             !/^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(datos.nombre)
         ) {
             errores["u-nombre"] =
-                "El nombre solo puede contener letras, espacios, apóstrofes y guiones.";
+                I18n.t("El nombre solo puede contener letras, espacios, apóstrofes y guiones.");
         }
 
         // Validación del teléfono.
         if (!datos.telefono) {
             errores["u-telefono"] =
-                "Ingrese el número telefónico.";
+                I18n.t("Ingrese el número telefónico.");
 
         } else {
             const telefonoLimpio =
@@ -104,60 +96,60 @@ const Usuarios = {
 
             if (!/^\+?\d{8,15}$/.test(telefonoLimpio)) {
                 errores["u-telefono"] =
-                    "Ingrese un teléfono válido de 8 a 15 dígitos.";
+                    I18n.t("Ingrese un teléfono válido de 8 a 15 dígitos.");
             }
         }
 
         // Validación del correo institucional.
         if (Validadores.estaVacio(datos.correo)) {
             errores["u-correo"] =
-                "Ingrese el correo institucional.";
+                I18n.t("Ingrese el correo institucional.");
 
         } else if (
             datos.correo.length > 80 ||
             !formatoCorreo.test(datos.correo)
         ) {
             errores["u-correo"] =
-                "Ingrese un correo válido.";
+                I18n.t("Ingrese un correo válido.");
 
         }
 
         // Validación del correo personal.
         if (!datos.correoPersonal) {
             errores["u-correo-personal"] =
-                "Ingrese el correo personal.";
+                I18n.t("Ingrese el correo personal.");
 
         } else if (
             datos.correoPersonal.length > 80 ||
             !formatoCorreo.test(datos.correoPersonal)
         ) {
             errores["u-correo-personal"] =
-                "Ingrese un correo personal válido.";
+                I18n.t("Ingrese un correo personal válido.");
 
         } else if (datos.correoPersonal === datos.correo) {
             errores["u-correo-personal"] =
-                "El correo personal debe ser diferente del institucional.";
+                I18n.t("El correo personal debe ser diferente del institucional.");
 
         }
 
         // Validación de la fecha de nacimiento.
         if (!datos.nacimiento) {
             errores["u-nacimiento"] =
-                "Ingrese la fecha de nacimiento.";
+                I18n.t("Ingrese la fecha de nacimiento.");
 
         } else if (!this.esFechaValida(datos.nacimiento)) {
             errores["u-nacimiento"] =
-                "Ingrese una fecha de nacimiento válida.";
+                I18n.t("Ingrese una fecha de nacimiento válida.");
 
         } else if (!this.esMayorDeEdad(datos.nacimiento)) {
             errores["u-nacimiento"] =
-                "El usuario debe tener al menos 18 años.";
+                I18n.t("El usuario debe tener al menos 18 años.");
         }
 
         // Validación del género.
-        if (!["f", "m", "o", "n"].includes(datos.genero)) {
+        if (!["f", "m", I18n.t("o"), "n"].includes(datos.genero)) {
             errores["u-genero"] =
-                "Seleccione una opción.";
+                I18n.t("Seleccione una opción.");
         }
 
         // Validación del rol.
@@ -166,7 +158,7 @@ const Usuarios = {
                 .includes(datos.rol)
         ) {
             errores["u-rol"] =
-                "Seleccione un rol válido.";
+                I18n.t("Seleccione un rol válido.");
         }
 
         // Validación de la contraseña.
@@ -175,7 +167,7 @@ const Usuarios = {
                 .test(datos.password)
         ) {
             errores["u-password"] =
-                "Use de 8 a 15 caracteres, mayúscula, minúscula, número y símbolo.";
+                I18n.t("Use de 8 a 15 caracteres, mayúscula, minúscula, número y símbolo.");
         }
 
         return errores;
@@ -244,7 +236,7 @@ const Usuarios = {
         });
 
         this.mostrarMensaje(
-            "Revise los campos señalados antes de continuar.",
+            I18n.t("Revise los campos señalados antes de continuar."),
             "danger"
         );
 
@@ -256,15 +248,16 @@ const Usuarios = {
         }
     },
 
-    iniciarFormulario() {
+    async iniciarFormulario() {
         const formulario = document.getElementById("form-usuario");
 
         if (!formulario) return;
+        if (!await Autenticacion.listo) return;
 
         const puedeRegistrar = () => Autenticacion.obtenerSesion()?.rol === "admin";
         if (!puedeRegistrar()) {
             for (const control of formulario.elements) control.disabled = true;
-            this.mostrarMensaje("El registro de usuarios requiere un perfil de administrador.");
+            this.mostrarMensaje(I18n.t("El registro de usuarios requiere un perfil de administrador."));
             return;
         }
 
@@ -307,7 +300,7 @@ const Usuarios = {
 
             if (guardando) return;
             if (!puedeRegistrar()) {
-                this.mostrarMensaje("El registro de usuarios requiere un perfil de administrador.");
+                this.mostrarMensaje(I18n.t("El registro de usuarios requiere un perfil de administrador."));
                 return;
             }
             this.limpiarErrores(formulario);
@@ -357,7 +350,7 @@ const Usuarios = {
                 await Api.crear("/usuarios", datos);
                 formulario.reset();
                 this.mostrarMensaje(
-                    "El usuario se registró correctamente. Redirigiendo al listado...",
+                    I18n.t("El usuario se registró correctamente. Redirigiendo al listado..."),
                     "success"
                 );
                 setTimeout(() => { window.location.href = "listado.html"; }, 1500);
@@ -374,7 +367,7 @@ const Usuarios = {
 
 document.addEventListener("DOMContentLoaded", () => {
     if (
-        typeof Almacenamiento !== "undefined" &&
+        typeof Autenticacion !== "undefined" &&
         typeof Validadores !== "undefined"
     ) {
         Usuarios.iniciarFormulario();

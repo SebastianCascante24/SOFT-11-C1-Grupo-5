@@ -14,18 +14,18 @@ const Perfil = {
     opciones: ["👤", "👩‍💻", "👨‍💻", "🎓", "⭐", "🌿"],
 
     generos: {
-        f: "Femenino",
-        m: "Masculino",
-        o: "Otro",
-        n: "Prefiero no indicarlo"
+        f: I18n.t("Femenino"),
+        m: I18n.t("Masculino"),
+        o: I18n.t("Otro"),
+        n: I18n.t("Prefiero no indicarlo")
     },
 
     roles: {
-        admin: "Administrador",
-        rectoria: "Rectoría",
-        vice: "Vicerrectoría",
-        dc: "Desarrollo Curricular",
-        dir: "Dirección de Escuela / Carrera"
+        admin: I18n.t("Administrador"),
+        rectoria: I18n.t("Rectoría"),
+        vice: I18n.t("Vicerrectoría"),
+        dc: I18n.t("Desarrollo Curricular"),
+        dir: I18n.t("Dirección de Escuela / Carrera")
     },
 
     // Obtener los usuarios registrados.
@@ -125,7 +125,7 @@ const Perfil = {
 
         if (!this.esFechaValida(nacimiento)) {
 
-            return "No disponible";
+            return I18n.t("No disponible");
         }
 
         const fecha = new Date(nacimiento + "T00:00:00");
@@ -148,7 +148,7 @@ const Perfil = {
             edad--;
         }
 
-        return edad + " años";
+        return edad + I18n.t(" años");
     },
 
     // Formatear fecha de nacimiento.
@@ -156,12 +156,12 @@ const Perfil = {
 
         if (!this.esFechaValida(fecha)) {
 
-            return "No disponible";
+            return I18n.t("No disponible");
         }
 
         const valor = new Date(fecha + "T00:00:00");
 
-        return valor.toLocaleDateString("es-CR", {
+        return valor.toLocaleDateString(I18n.locale, {
 
             day: "2-digit",
 
@@ -179,25 +179,25 @@ const Perfil = {
             "titulo-pagina-perfil"
         ).textContent = esPerfilPropio
 
-            ? "Mi perfil"
+            ? I18n.t("Mi perfil")
 
-            : "Consultar perfil de usuario";
+            : I18n.t("Consultar perfil de usuario");
 
         document.getElementById(
             "descripcion-perfil"
         ).textContent = esPerfilPropio
 
-            ? "Consulte y actualice su información personal y configure su avatar."
+            ? I18n.t("Consulte y actualice su información personal y configure su avatar.")
 
-            : "Consulte la información del usuario seleccionado.";
+            : I18n.t("Consulte la información del usuario seleccionado.");
 
         document.getElementById(
             "titulo-perfil"
         ).textContent = esPerfilPropio
 
-            ? "Información de mi perfil"
+            ? I18n.t("Información de mi perfil")
 
-            : "Información del usuario";
+            : I18n.t("Información del usuario");
 
         document.getElementById(
             "boton-editar-perfil"
@@ -261,7 +261,7 @@ const Perfil = {
         nombre.className = "h5 fw-semibold mb-1 text-break";
 
         nombre.textContent =
-            usuario.nombre || "No disponible";
+            usuario.nombre || I18n.t("No disponible");
 
         const rol = document.createElement("p");
 
@@ -270,7 +270,7 @@ const Perfil = {
         rol.textContent =
             this.roles[usuario.rol] ||
             usuario.rol ||
-            "No disponible";
+            I18n.t("No disponible");
 
         const correo = document.createElement("p");
 
@@ -278,7 +278,7 @@ const Perfil = {
             "text-body-secondary small mb-0 text-break";
 
         correo.textContent =
-            usuario.correo || "No disponible";
+            usuario.correo || I18n.t("No disponible");
 
         informacion.append(nombre, rol, correo);
 
@@ -291,24 +291,24 @@ const Perfil = {
 
         titulo.className = "h5 mb-3";
 
-        titulo.textContent = "Datos personales";
+        titulo.textContent = I18n.t("Datos personales");
 
         datos.append(titulo);
 
         const campos = [
 
-            ["Identificación", usuario.identificacion],
+            [I18n.t("Identificación"), usuario.identificacion],
 
-            ["Número telefónico", usuario.telefono],
+            [I18n.t("Número telefónico"), usuario.telefono],
 
-            ["Correo personal", usuario.correoPersonal],
+            [I18n.t("Correo personal"), usuario.correoPersonal],
 
-            ["Género", this.generos[usuario.genero]],
+            [I18n.t("Género"), this.generos[usuario.genero]],
 
-            ["Edad", this.calcularEdad(usuario.nacimiento)],
+            [I18n.t("Edad"), this.calcularEdad(usuario.nacimiento)],
 
             [
-                "Fecha de nacimiento",
+                I18n.t("Fecha de nacimiento"),
                 this.formatearFecha(usuario.nacimiento)
             ]
         ];
@@ -335,7 +335,7 @@ const Perfil = {
                 "mb-2 text-body-secondary text-break";
 
             contenido.textContent =
-                valor || "No disponible";
+                valor || I18n.t("No disponible");
 
             columna.append(etiqueta, contenido);
 
@@ -386,7 +386,7 @@ const Perfil = {
 
             boton.setAttribute(
                 "aria-label",
-                "Elegir avatar " + opcion
+                I18n.t("Elegir avatar {0}", opcion)
             );
 
             boton.setAttribute(
@@ -401,7 +401,7 @@ const Perfil = {
 
                     this.mostrarMensaje(
                         "mensaje-avatar",
-                        "No tiene permisos para modificar este perfil.",
+                        I18n.t("No tiene permisos para modificar este perfil."),
                         "danger"
                     );
 
@@ -412,8 +412,8 @@ const Perfil = {
                 const botones = contenedor.querySelectorAll("button");
                 botones.forEach(b => { b.disabled = true; });
                 try {
-                    const ruta = "/usuarios/" + encodeURIComponent(usuario.id);
-                    Object.assign(usuario, await Api.actualizar(ruta, { avatar: opcion }));
+                    Object.assign(usuario, await Api.actualizar("/usuarios/perfil", { avatar: opcion }));
+                    Autenticacion.actualizarPerfil(usuario);
 
                     this.mostrarDatos(usuario);
 
@@ -443,7 +443,7 @@ const Perfil = {
 
                     this.mostrarMensaje(
                         "mensaje-avatar",
-                        "Avatar guardado correctamente."
+                        I18n.t("Avatar guardado correctamente.")
                     );
 
                 } catch (error) {
@@ -507,17 +507,17 @@ const Perfil = {
         if (!datos.nombre) {
 
             errores["perfil-nombre"] =
-                "Ingrese el nombre completo.";
+                I18n.t("Ingrese el nombre completo.");
 
         } else if (datos.nombre.length > 80) {
 
             errores["perfil-nombre"] =
-                "Máximo 80 caracteres.";
+                I18n.t("Máximo 80 caracteres.");
 
         } else if (datos.nombre.split(/\s+/).length < 2) {
 
             errores["perfil-nombre"] =
-                "Ingrese al menos un nombre y un apellido.";
+                I18n.t("Ingrese al menos un nombre y un apellido.");
 
         } else if (
 
@@ -526,7 +526,7 @@ const Perfil = {
         ) {
 
             errores["perfil-nombre"] =
-                "El nombre solo puede contener letras, espacios, apóstrofes y guiones.";
+                I18n.t("El nombre solo puede contener letras, espacios, apóstrofes y guiones.");
         }
 
         // Número telefónico.
@@ -538,7 +538,7 @@ const Perfil = {
         if (!/^\+?\d{8,15}$/.test(telefonoLimpio)) {
 
             errores["perfil-telefono"] =
-                "Ingrese un teléfono válido de 8 a 15 dígitos.";
+                I18n.t("Ingrese un teléfono válido de 8 a 15 dígitos.");
         }
 
         // Correo personal.
@@ -553,7 +553,7 @@ const Perfil = {
             ) {
 
                 errores["perfil-correo-personal"] =
-                    "Ingrese un correo personal válido.";
+                    I18n.t("Ingrese un correo personal válido.");
 
             } else if (
 
@@ -563,7 +563,7 @@ const Perfil = {
             ) {
 
                 errores["perfil-correo-personal"] =
-                    "El correo personal debe ser diferente del institucional.";
+                    I18n.t("El correo personal debe ser diferente del institucional.");
 
             }
         }
@@ -572,24 +572,24 @@ const Perfil = {
         if (!datos.nacimiento) {
 
             errores["perfil-nacimiento"] =
-                "Ingrese la fecha de nacimiento.";
+                I18n.t("Ingrese la fecha de nacimiento.");
 
         } else if (!this.esFechaValida(datos.nacimiento)) {
 
             errores["perfil-nacimiento"] =
-                "Ingrese una fecha de nacimiento válida.";
+                I18n.t("Ingrese una fecha de nacimiento válida.");
 
         } else if (!this.esMayorDeEdad(datos.nacimiento)) {
 
             errores["perfil-nacimiento"] =
-                "El usuario debe tener al menos 18 años.";
+                I18n.t("El usuario debe tener al menos 18 años.");
         }
 
         // Género.
-        if (!["f", "m", "o", "n"].includes(datos.genero)) {
+        if (!["f", "m", I18n.t("o"), "n"].includes(datos.genero)) {
 
             errores["perfil-genero"] =
-                "Seleccione un género válido.";
+                I18n.t("Seleccione un género válido.");
         }
 
         return errores;
@@ -597,6 +597,7 @@ const Perfil = {
 
     // Inicialización del módulo.
     async iniciar() {
+        if (!await Autenticacion.listo) return;
 
         const usuarioAutenticado =
             Autenticacion.obtenerSesion();
@@ -646,7 +647,7 @@ const Perfil = {
 
             this.mostrarMensaje(
                 "perfil-datos",
-                "No se encontró una sesión válida. Inicie sesión nuevamente.",
+                I18n.t("No se encontró una sesión válida. Inicie sesión nuevamente."),
                 "danger"
             );
 
@@ -681,7 +682,7 @@ const Perfil = {
 
             this.mostrarMensaje(
                 "perfil-datos",
-                "No tiene permisos para consultar el perfil de otro usuario.",
+                I18n.t("No tiene permisos para consultar el perfil de otro usuario."),
                 "danger"
             );
 
@@ -690,10 +691,10 @@ const Perfil = {
 
         let usuario;
         try {
-            usuario = await Api.obtener("/usuarios/" + encodeURIComponent(idObjetivo));
+            usuario = await Api.obtener(esPerfilPropio ? "/usuarios/perfil" : "/usuarios/" + encodeURIComponent(idObjetivo));
         } catch (error) {
             const mensaje = error.estado === 404 && esPerfilPropio
-                ? "La cuenta de la sesión actual no tiene un perfil asociado en la API."
+                ? I18n.t("La cuenta de la sesión actual no tiene un perfil asociado en la API.")
                 : error.message;
             this.mostrarMensaje("perfil-datos", mensaje, "danger");
             return;
@@ -828,7 +829,7 @@ const Perfil = {
 
                 this.mostrarMensaje(
                     "mensaje-editar-perfil",
-                    "No tiene permisos para modificar este perfil.",
+                    I18n.t("No tiene permisos para modificar este perfil."),
                     "danger"
                 );
 
@@ -865,7 +866,7 @@ const Perfil = {
 
                 this.mostrarMensaje(
                     "mensaje-editar-perfil",
-                    "Revise los campos señalados.",
+                    I18n.t("Revise los campos señalados."),
                     "danger"
                 );
 
@@ -880,10 +881,10 @@ const Perfil = {
             this.guardando = true;
             botonGuardar.disabled = true;
             try {
-                const ruta = "/usuarios/" + encodeURIComponent(usuario.id);
-                Object.assign(usuario, await Api.actualizar(ruta, datos));
+                Object.assign(usuario, await Api.actualizar("/usuarios/perfil", datos));
+                Autenticacion.actualizarPerfil(usuario);
                 this.mostrarDatos(usuario);
-                this.mostrarMensaje("mensaje-editar-perfil", "Perfil actualizado correctamente.");
+                this.mostrarMensaje("mensaje-editar-perfil", I18n.t("Perfil actualizado correctamente."));
             } catch (error) {
                 const erroresApi = Api.erroresFormulario(error, "perfil");
                 Object.entries(erroresApi).forEach(([campo, mensaje]) => this.marcarError(campo, mensaje));

@@ -15,6 +15,12 @@
     <main id="contenido" class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
         <section class="card login-tarjeta w-100" aria-labelledby="login-titulo">
             <div class="card-body p-4">
+                <div class="d-flex justify-content-end mb-2">
+                    <select id="encabezado-idioma" class="form-select form-select-sm w-auto" aria-label="Idioma">
+                        <option value="es">Español</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
                 <h1 class="h3 text-center mb-2" id="login-titulo">Iniciar sesión</h1>
                 <p class="text-center text-secondary small mb-4">Ingrese sus credenciales para continuar</p>
 
@@ -58,12 +64,12 @@
         Universidad CENFOTEC · Sistema de Gestión Curricular y Docente
     </footer>
 
-    <script src="../../js/nucleo/almacenamiento.js"></script>
+    <script src="../../js/nucleo/idioma.js"></script>
+    <script src="../../js/nucleo/api.js"></script>
     <script src="../../js/nucleo/enrutador.js"></script>
     <script src="../../js/nucleo/autenticacion.js"></script>
     <script src="../../js/utilidades/validadores.js"></script>
     <script src="../../js/componentes/notificacion.js"></script>
-    <script src="../usuarios/usuarios.js"></script>
     <script src="login.js"></script>
 </body>
 

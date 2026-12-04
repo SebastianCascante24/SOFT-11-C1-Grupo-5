@@ -49,7 +49,7 @@ const Layout = (function () {
 
         <div class="d-flex align-items-center gap-2" role="group" aria-label="Opciones de la cuenta">
           <button type="button" class="btn btn-secondary p-2" id="encabezado-notificaciones" title="Notificaciones" aria-label="Notificaciones">${construirIcono('campana-notificaciones.svg')}</button>
-          <select id="encabezado-idioma" class="btn-secondary form-select w-auto d-none d-sm-block" aria-label="Idioma">
+          <select id="encabezado-idioma" class="btn-secondary form-select form-select-sm w-auto" aria-label="Idioma">
             <option value="es">Español</option>
             <option value="en">English</option>
           </select>

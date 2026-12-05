@@ -1,23 +1,37 @@
 /*
  * revision.js
- * listado de cursos pendientes de revision (cursos con status: pendiente de revision)
+ * revision de cursos: listado de pendientes y pantalla para aprobar o devolver
+ * los datos viven en la API (requiere api.js)
  */
 
 const Revision = {
-    CLAVE_CURSOS: 'cenfotec.hu44.cursos',
     RUTA_LISTADO: 'pendientes.html',
 
     ESTADO_EN_REVISION: 'Pendiente de revisión',
     ESTADO_APROBADO: 'aprobado',
     ESTADO_DEVUELTO: 'devuelto',
 
-    obtenerCursos() {
-        const cursos = Almacenamiento.obtener(this.CLAVE_CURSOS, []);
-        return Array.isArray(cursos) ? cursos : [];
+    // cursos que esperan revision: { code, name, school }
+    async obtenerPendientes() {
+        return Api.obtener('/cursos/pendientes');
     },
 
-    guardarCursos(cursos) {
-        return Almacenamiento.guardar(this.CLAVE_CURSOS, cursos);
+    // devuelve null si el curso no existe
+    async buscarCurso(codigo) {
+        try {
+            return await Api.obtener(`/cursos/${encodeURIComponent(codigo)}`);
+        } catch (error) {
+            if (error.estado === 404) return null;
+            throw error;
+        }
+    },
+
+    async aprobar(codigo, observaciones) {
+        return Api.actualizar(`/cursos/${encodeURIComponent(codigo)}/aprobar`, { observaciones });
+    },
+
+    async devolver(codigo, observaciones) {
+        return Api.actualizar(`/cursos/${encodeURIComponent(codigo)}/devolver`, { observaciones });
     },
 
     esPendiente(curso) {
@@ -31,6 +45,7 @@ const RevisionListado = (function () {
     const REGISTROS_POR_PAGINA = 10;
 
     let paginaActual = 1;
+    let pendientes = [];
 
     let contador = null;
     let cuerpoTabla = null;
@@ -46,10 +61,14 @@ const RevisionListado = (function () {
         });
     }
 
-    function obtenerPendientes() {
-        return Revision.obtenerCursos()
-            .filter((curso) => Revision.esPendiente(curso))
-            .sort(compararPorCodigo);
+    // pide los pendientes a la API una sola vez; la paginacion trabaja sobre esta copia
+    async function cargarPendientes() {
+        try {
+            pendientes = (await Revision.obtenerPendientes()).sort(compararPorCodigo);
+        } catch (error) {
+            pendientes = [];
+            Notificacion.mostrar('error', error.message);
+        }
     }
 
     function crearCelda(texto) {
@@ -95,8 +114,6 @@ const RevisionListado = (function () {
     }
 
     function renderizar() {
-        const pendientes = obtenerPendientes();
-
         const totalPaginas = Math.max(1, Math.ceil(pendientes.length / REGISTROS_POR_PAGINA));
         paginaActual = Math.min(paginaActual, totalPaginas);
 
@@ -145,7 +162,7 @@ const RevisionListado = (function () {
         });
     }
 
-    function iniciar() {
+    async function iniciar() {
         cuerpoTabla = document.getElementById('revision-cuerpo');
         if (!cuerpoTabla) return;
 
@@ -156,6 +173,7 @@ const RevisionListado = (function () {
         indicadorPagina = document.getElementById('revision-pagina');
 
         registrarEventos();
+        await cargarPendientes();
         renderizar();
         mostrarAvisoResultado();
     }
@@ -175,6 +193,8 @@ const RevisionCurso = (function () {
     let accionesRevision = null;
     let enlaceCancelar = null;
     let campoObservaciones = null;
+    let botonAprobar = null;
+    let botonDevolver = null;
 
     function valorMostrado(valor) {
         if (valor === null || valor === undefined || valor === '') {
@@ -186,6 +206,12 @@ const RevisionCurso = (function () {
         }
 
         return String(valor);
+    }
+
+    function formatearFecha(valor) {
+        const fecha = new Date(valor);
+        if (Number.isNaN(fecha.getTime())) return valor;
+        return fecha.toLocaleString('es-CR', { dateStyle: 'medium', timeStyle: 'short' });
     }
 
     function asignar(id, valor) {
@@ -220,7 +246,7 @@ const RevisionCurso = (function () {
         asignar('escuela', curso.school);
         asignar('carrera', curso.career);
         mostrarEstado();
-        asignar('fechaModificacion', curso.updatedAt);
+        asignar('fechaModificacion', formatearFecha(curso.updatedAt));
 
         asignar('modalidad', curso.modality);
         asignar('creditos', curso.credits);
@@ -266,30 +292,27 @@ const RevisionCurso = (function () {
         mostrarMensaje('info', texto);
     }
 
-    function guardarResultado(cambios, resultado) {
-        const cursos = Revision.obtenerCursos();
+    function deshabilitarAcciones(deshabilitar) {
+        botonAprobar.disabled = deshabilitar;
+        botonDevolver.disabled = deshabilitar;
+    }
 
-        const indice = cursos.findIndex(
-            (registro) => String(registro.code) === String(codigoCurso)
-        );
+    // llamada: funcion que recibe las observaciones y llama a la API
+    async function guardarResultado(llamada, resultado) {
+        deshabilitarAcciones(true);
 
-        if (indice === -1) {
-            Notificacion.mostrar('error', 'No se encontró el curso. Puede que ya no exista.');
-            return;
-        }
+        try {
+            await llamada(campoObservaciones.value.trim());
+        } catch (error) {
+            deshabilitarAcciones(false);
 
-        const sesion = Autenticacion.obtenerSesion();
-
-        cursos[indice] = {
-            ...cursos[indice],
-            ...cambios,
-            observaciones: campoObservaciones.value.trim(),
-            fechaRevision: new Date().toISOString(),
-            revisadoPor: sesion ? sesion.nombre : ''
-        };
-
-        if (!Revision.guardarCursos(cursos)) {
-            Notificacion.mostrar('error', 'No se pudo guardar la revisión. Intente de nuevo.');
+            if (error.estado === 400) {
+                // la API rechazo las observaciones (obligatorias o demasiado largas)
+                Notificacion.mostrarErrorCampo(campoObservaciones, error.message);
+                campoObservaciones.focus();
+            } else {
+                Notificacion.mostrar('error', error.message);
+            }
             return;
         }
 
@@ -306,7 +329,10 @@ const RevisionCurso = (function () {
         });
         if (!confirmado) return;
 
-        guardarResultado({ status: Revision.ESTADO_APROBADO }, 'aprobado');
+        await guardarResultado(
+            (observaciones) => Revision.aprobar(codigoCurso, observaciones),
+            'aprobado'
+        );
     }
 
     async function devolver() {
@@ -327,10 +353,13 @@ const RevisionCurso = (function () {
         });
         if (!confirmado) return;
 
-        guardarResultado({ status: Revision.ESTADO_DEVUELTO }, 'devuelto');
+        await guardarResultado(
+            (observaciones) => Revision.devolver(codigoCurso, observaciones),
+            'devuelto'
+        );
     }
 
-    function iniciar() {
+    async function iniciar() {
         contenido = document.getElementById('revision-contenido');
         if (!contenido) return;
 
@@ -339,12 +368,18 @@ const RevisionCurso = (function () {
         accionesRevision = document.getElementById('revision-acciones');
         enlaceCancelar = document.getElementById('cancelar');
         campoObservaciones = document.getElementById('observaciones');
+        botonAprobar = document.getElementById('aprobar');
+        botonDevolver = document.getElementById('devolver');
 
         codigoCurso = Enrutador.obtenerParametro('codigo');
 
-        curso = Revision.obtenerCursos().find(
-            (registro) => String(registro.code) === String(codigoCurso)
-        );
+        try {
+            curso = codigoCurso ? await Revision.buscarCurso(codigoCurso) : null;
+        } catch (error) {
+            mostrarMensaje('danger', error.message);
+            contenido.hidden = true;
+            return;
+        }
 
         if (!curso) {
             mostrarMensaje('danger', 'No se encontró el curso. Puede que no exista o que el enlace sea incorrecto.');
@@ -359,8 +394,8 @@ const RevisionCurso = (function () {
             return;
         }
 
-        document.getElementById('aprobar').addEventListener('click', aprobar);
-        document.getElementById('devolver').addEventListener('click', devolver);
+        botonAprobar.addEventListener('click', aprobar);
+        botonDevolver.addEventListener('click', devolver);
 
         campoObservaciones.addEventListener('input', () => {
             Notificacion.limpiarErrorCampo(campoObservaciones);
@@ -372,7 +407,7 @@ const RevisionCurso = (function () {
 
 document.addEventListener('DOMContentLoaded', () => {
     if (
-        typeof Almacenamiento !== 'undefined' &&
+        typeof Api !== 'undefined' &&
         typeof Enrutador !== 'undefined' &&
         typeof Validadores !== 'undefined' &&
         typeof Notificacion !== 'undefined' &&

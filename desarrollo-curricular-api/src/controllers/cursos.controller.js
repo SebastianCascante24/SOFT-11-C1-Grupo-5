@@ -3,6 +3,9 @@ const almacen = require('../data/almacen');
 // Coleccion (archivo) donde se guardan los cursos
 const COLECCION = 'cursos';
 
+const ESTADO_APROBADO = 'Aprobado';
+const ESTADO_DEVUELTO = 'Rechazado';
+const OBSERVACIONES_MAXIMAS = 500;
 const ESTADO_BORRADOR = 'Borrador';
 const ESTADO_PENDIENTE = 'Pendiente de revisión';
 // Estados que el formulario de registro puede asignar
@@ -232,4 +235,50 @@ const actualizar = manejar(async (req, res) => {
     res.json(registro);
 });
 
-module.exports = { listar, buscar, crear, actualizar };
+// Lista los cursos que esperan revision (solo lo que muestra la tabla)
+const pendientes = manejar(async (req, res) => {
+    const cursos = await almacen.listar(COLECCION);
+    res.json(
+        cursos
+            .filter((curso) => curso.status === ESTADO_PENDIENTE)
+            .map(({ code, name, school }) => ({ code, name, school }))
+    );
+});
+
+// Aprobar y devolver comparten las reglas: solo se revisa un curso pendiente
+async function revisar(req, res, estadoNuevo) {
+    const existente = await buscarPorCodigo(req.params.codigo);
+    if (!existente) return res.status(404).json({ mensaje: 'Curso no encontrado' });
+
+    if (existente.status !== ESTADO_PENDIENTE) {
+        return res.status(409).json({ mensaje: 'El curso no está pendiente de revisión.' });
+    }
+
+    const observaciones = texto(req.body?.observaciones);
+
+    if (observaciones.length > OBSERVACIONES_MAXIMAS) {
+        const mensaje = `Las observaciones no pueden superar ${OBSERVACIONES_MAXIMAS} caracteres.`;
+        return res.status(400).json({ mensaje, errores: { observaciones: mensaje } });
+    }
+
+    if (estadoNuevo === ESTADO_DEVUELTO && observaciones === '') {
+        const mensaje = 'Las observaciones son obligatorias para devolver el curso.';
+        return res.status(400).json({ mensaje, errores: { observaciones: mensaje } });
+    }
+
+    const ahora = new Date().toISOString();
+    const actualizado = await almacen.actualizar(COLECCION, 'code', existente.code, {
+        status: estadoNuevo,
+        observaciones,
+        fechaRevision: ahora,
+        revisadoPor: req.usuario.nombre,
+        updatedAt: ahora
+    });
+
+    res.json(actualizado);
+}
+
+const aprobar = manejar((req, res) => revisar(req, res, ESTADO_APROBADO));
+const devolver = manejar((req, res) => revisar(req, res, ESTADO_DEVUELTO));
+
+module.exports = { listar, buscar, crear, actualizar, pendientes, aprobar, devolver };

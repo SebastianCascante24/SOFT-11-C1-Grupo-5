@@ -37,7 +37,7 @@ const esquema = new mongoose.Schema({
 
     status: {
         type: String,
-        enum: ['Borrador', 'Pendiente de revisión', 'aprobado', 'devuelto'],
+        enum: ['Borrador', 'Pendiente de revisión', 'Aprobado', 'Rechazado'],
         default: 'Borrador'
     },
 

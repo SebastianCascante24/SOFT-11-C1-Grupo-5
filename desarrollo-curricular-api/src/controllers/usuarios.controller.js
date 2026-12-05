@@ -296,9 +296,9 @@ async function crear(req, res) {
 }
 
 // Actualizar un usuario existente.
-async function actualizar(req, res) {
+async function actualizar(req, res, perfil = false) {
     try {
-        const id = req.params.id;
+        const id = perfil ? req.usuario.id : req.params.id;
         const cuerpo = req.body || {};
 
         if (Object.hasOwn(cuerpo, 'activo')) {
@@ -319,15 +319,11 @@ async function actualizar(req, res) {
             });
         }
 
-        const camposPermitidos = [
-            'nombre',
-            'telefono',
-            'correo',
-            'correoPersonal',
-            'nacimiento',
-            'genero',
-            'rol'
-        ];
+        const camposPermitidos = ['nombre', 'telefono', 'correoPersonal', 'nacimiento', 'genero', 'avatar'];
+        if (!perfil) camposPermitidos.push('identificacion', 'correo', 'rol');
+        if (perfil && Object.keys(cuerpo).some(campo => !camposPermitidos.includes(campo))) {
+            return res.status(403).json({ mensaje: 'Solo puede modificar sus datos personales y el avatar.' });
+        }
 
         const cambios = {};
 
@@ -366,10 +362,10 @@ async function actualizar(req, res) {
         const datosActualizados = {};
 
         for (const campo of camposPermitidos) {
-            if (Object.hasOwn(cambios, campo)) datosActualizados[campo] = datos[campo];
+            if (campo !== 'avatar' && Object.hasOwn(cambios, campo)) datosActualizados[campo] = datos[campo];
         }
 
-        if (Object.hasOwn(cuerpo, 'avatar')) datosActualizados.avatar = cuerpo.avatar;
+        if (Object.hasOwn(cambios, 'avatar')) datosActualizados.avatar = cambios.avatar;
 
         datosActualizados.fechaModificacion =
             new Date().toISOString();
@@ -428,5 +424,7 @@ module.exports = {
     buscar,
     crear,
     actualizar,
+    consultarPerfil: (req, res) => res.json(limpiarUsuario(req.usuario)),
+    actualizarPerfil: (req, res) => actualizar(req, res, true),
     cambiarEstado
 };

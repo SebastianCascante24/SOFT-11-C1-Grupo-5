@@ -223,7 +223,8 @@ const EditarUsuario = {
 
         const id = parametros.get("id");
 
-        const sesion = Autenticacion.obtenerSesion();
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
 
         // Verificación de permisos del prototipo.
         if (!sesion || sesion.rol !== "admin") {
@@ -252,6 +253,7 @@ const EditarUsuario = {
         botonGuardar.disabled = false;
 
         // Cargar los datos existentes.
+        document.getElementById("editar-identificacion").value = usuario.identificacion || "";
         document.getElementById("editar-nombre").value =
             usuario.nombre || "";
 
@@ -324,6 +326,8 @@ const EditarUsuario = {
 
             const datos = {
 
+                identificacion: document.getElementById("editar-identificacion").value.trim(),
+
                 nombre: document.getElementById("editar-nombre")
                     .value.trim(),
 
@@ -362,7 +366,11 @@ const EditarUsuario = {
             guardando = true;
             botonGuardar.disabled = true;
             try {
-                await Api.actualizar(ruta, datos);
+                const actualizado = await Api.actualizar(ruta, datos);
+                if (actualizado.id === sesionActual.id && actualizado.rol !== "admin") {
+                    window.location.href = "../../index.html";
+                    return;
+                }
             } catch (error) {
                 guardando = false;
                 botonGuardar.disabled = false;

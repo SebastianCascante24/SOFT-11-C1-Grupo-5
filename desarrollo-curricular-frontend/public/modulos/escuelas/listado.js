@@ -78,7 +78,7 @@ const ListadoEscuelas = {
 
         const celda = fila.insertCell();
 
-        celda.colSpan = 4;
+        celda.colSpan = 5;
 
         celda.className =
             "text-center text-secondary py-4";
@@ -115,6 +115,9 @@ const ListadoEscuelas = {
         });
 
         // Acciones disponibles.
+        const estado = fila.insertCell();
+        estado.textContent = escuela.activo === false ? "Inactiva" : "Activa";
+
         const celdaAcciones = fila.insertCell();
 
         const enlaceModificar =
@@ -139,6 +142,38 @@ const ListadoEscuelas = {
         );
 
         celdaAcciones.append(enlaceModificar);
+
+        if (escuela.activo !== false) {
+            const boton = document.createElement("button");
+            boton.type = "button";
+            boton.className = "btn btn-outline-danger btn-sm ms-2";
+            boton.textContent = "Desactivar";
+            boton.addEventListener("click", async () => {
+                boton.disabled = true;
+                try {
+                    const confirma = await Modal.confirmar({
+                        titulo: "Desactivar escuela",
+                        mensaje: "¿Desea desactivar " + escuela.nombre + "?",
+                        textoConfirmar: "Desactivar",
+                        estiloConfirmar: "danger"
+                    });
+                    if (!confirma) return;
+                    const ruta = "/escuelas/" + encodeURIComponent(escuela.codigo);
+                    const actualizado = await Api.actualizar(ruta, { activo: false });
+                    Object.assign(escuela, actualizado);
+                    estado.textContent = "Inactiva";
+                    boton.remove();
+                    celdaAcciones.querySelector("a")?.focus();
+                    this.mostrarMensaje("Se desactivó correctamente.", "success");
+                } catch (error) {
+                    this.mostrarMensaje(error.message, "danger");
+                } finally {
+                    boton.disabled = false;
+                    if (boton.isConnected) boton.focus();
+                }
+            });
+            celdaAcciones.append(boton);
+        }
     },
 
     // Mostrar las escuelas en la tabla.

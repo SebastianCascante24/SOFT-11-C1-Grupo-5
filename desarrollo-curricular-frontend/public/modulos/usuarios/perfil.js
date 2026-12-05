@@ -412,7 +412,7 @@ const Perfil = {
                 const botones = contenedor.querySelectorAll("button");
                 botones.forEach(b => { b.disabled = true; });
                 try {
-                    const ruta = "/usuarios/" + encodeURIComponent(usuario.id);
+                    const ruta = "/usuarios/perfil";
                     Object.assign(usuario, await Api.actualizar(ruta, { avatar: opcion }));
 
                     this.mostrarDatos(usuario);
@@ -599,7 +599,7 @@ const Perfil = {
     async iniciar() {
 
         const usuarioAutenticado =
-            Autenticacion.obtenerSesion();
+            await Autenticacion.listo;
 
         const parametros =
             new URLSearchParams(window.location.search);
@@ -690,7 +690,7 @@ const Perfil = {
 
         let usuario;
         try {
-            usuario = await Api.obtener("/usuarios/" + encodeURIComponent(idObjetivo));
+            usuario = await Api.obtener(esPerfilPropio ? "/usuarios/perfil" : "/usuarios/" + encodeURIComponent(idObjetivo));
         } catch (error) {
             const mensaje = error.estado === 404 && esPerfilPropio
                 ? "La cuenta de la sesión actual no tiene un perfil asociado en la API."
@@ -880,7 +880,7 @@ const Perfil = {
             this.guardando = true;
             botonGuardar.disabled = true;
             try {
-                const ruta = "/usuarios/" + encodeURIComponent(usuario.id);
+                const ruta = "/usuarios/perfil";
                 Object.assign(usuario, await Api.actualizar(ruta, datos));
                 this.mostrarDatos(usuario);
                 this.mostrarMensaje("mensaje-editar-perfil", "Perfil actualizado correctamente.");

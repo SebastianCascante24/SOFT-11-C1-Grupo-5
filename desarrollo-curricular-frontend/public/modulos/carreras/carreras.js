@@ -20,7 +20,7 @@ const Carreras = {
     // Obtener usuarios con rol de director.
     obtenerDirectores() {
 
-        return this.directores;
+        return this.directores.filter(usuario => usuario.activo !== false);
     },
 
     // Agregar opciones a un selector.
@@ -97,11 +97,11 @@ const Carreras = {
     },
 
     // Validar la información de la carrera.
-    validar(carrera, modoEdicion) {
+    validar(carrera, anterior) {
 
         const errores = {};
 
-        const escuelas = this.escuelas;
+        const escuelas = this.escuelas.filter(escuela => escuela.activo !== false);
 
         const directores = this.obtenerDirectores();
 
@@ -118,7 +118,7 @@ const Carreras = {
 
         } else if (
 
-            !modoEdicion &&
+            !anterior &&
 
             !/^[A-Z0-9-]+$/.test(carrera.codigo)
 
@@ -149,6 +149,7 @@ const Carreras = {
 
         } else if (
 
+            carrera.escuelaCodigo !== anterior?.escuelaCodigo &&
             !escuelas.some(escuela =>
 
                 String(escuela.codigo) ===
@@ -170,6 +171,7 @@ const Carreras = {
 
         } else if (
 
+            carrera.directorId !== anterior?.directorId &&
             !directores.some(usuario =>
 
                 String(usuario.id) ===
@@ -296,7 +298,7 @@ const Carreras = {
                 Api.obtener("/escuelas"), Api.obtener("/usuarios/directores")
             ]);
 
-            const escuelas = this.escuelas;
+            const escuelas = this.escuelas.filter(escuela => escuela.activo !== false);
 
             const directores = this.obtenerDirectores();
 
@@ -361,6 +363,15 @@ const Carreras = {
 
                 campos.codigo.input.readOnly = true;
 
+                const { escuelaCodigo, directorId } = carreraOriginal;
+                if (escuelaCodigo && !escuelas.some(escuela => escuela.codigo === escuelaCodigo)) {
+                    const escuela = this.escuelas.find(item => item.codigo === escuelaCodigo);
+                    campos.escuela.input.add(new Option((escuela?.nombre || escuelaCodigo) + " (asociación actual)", escuelaCodigo));
+                }
+                if (directorId && !directores.some(usuario => usuario.id === directorId)) {
+                    const director = this.directores.find(usuario => usuario.id === directorId);
+                    campos.director.input.add(new Option((director?.nombre || "Director no disponible") + " (asignación actual)", directorId));
+                }
                 restaurarDatos();
 
             }
@@ -490,7 +501,7 @@ const Carreras = {
             try {
                 const errores = this.validar(
 
-                    carrera, modoEdicion
+                    carrera, carreraOriginal
 
                 );
 

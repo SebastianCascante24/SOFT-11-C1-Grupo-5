@@ -115,7 +115,7 @@ const ListadoCarreras = {
 
         const celda = fila.insertCell();
 
-        celda.colSpan = 5;
+        celda.colSpan = 6;
 
         celda.className =
             "text-center text-secondary py-4";
@@ -182,6 +182,9 @@ const ListadoCarreras = {
         });
 
         // Contenedor de acciones.
+        const estado = fila.insertCell();
+        estado.textContent = carrera.activo === false ? "Inactiva" : "Activa";
+
         const celdaAcciones = fila.insertCell();
 
         const acciones = document.createElement("div");
@@ -241,6 +244,38 @@ const ListadoCarreras = {
         );
 
         celdaAcciones.append(acciones);
+
+        if (carrera.activo !== false) {
+            const boton = document.createElement("button");
+            boton.type = "button";
+            boton.className = "btn btn-outline-danger btn-sm";
+            boton.textContent = "Desactivar";
+            boton.addEventListener("click", async () => {
+                boton.disabled = true;
+                try {
+                    const confirma = await Modal.confirmar({
+                        titulo: "Desactivar carrera",
+                        mensaje: "¿Desea desactivar " + carrera.nombre + "?",
+                        textoConfirmar: "Desactivar",
+                        estiloConfirmar: "danger"
+                    });
+                    if (!confirma) return;
+                    const ruta = "/carreras/" + encodeURIComponent(carrera.codigo);
+                    const actualizado = await Api.actualizar(ruta, { activo: false });
+                    Object.assign(carrera, actualizado);
+                    estado.textContent = "Inactiva";
+                    boton.remove();
+                    acciones.querySelector("a")?.focus();
+                    this.mostrarMensaje("Se desactivó correctamente.", "success");
+                } catch (error) {
+                    this.mostrarMensaje(error.message, "danger");
+                } finally {
+                    boton.disabled = false;
+                    if (boton.isConnected) boton.focus();
+                }
+            });
+            acciones.append(boton);
+        }
     },
 
     // Aplicar búsqueda y filtro simultáneamente.
@@ -416,7 +451,7 @@ const ListadoCarreras = {
             const directores = this.usuarios
                 .filter(usuario =>
 
-                    usuario.rol === "dir"
+                    usuario.rol === "dir" && usuario.activo !== false
 
                 );
 
@@ -523,7 +558,7 @@ const ListadoCarreras = {
 
                 String(usuario.id) === directorId &&
 
-                usuario.rol === "dir"
+                usuario.rol === "dir" && usuario.activo !== false
 
             );
 

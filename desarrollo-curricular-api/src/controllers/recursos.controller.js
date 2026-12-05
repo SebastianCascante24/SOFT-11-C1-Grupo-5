@@ -66,10 +66,11 @@ async function validarDatosCurriculares(config, cambios, anterior) {
         }
     }
 
-    if (config.coleccion === 'carreras' && (!anterior || Object.hasOwn(cambios, 'escuelaCodigo'))) {
+    if (config.coleccion === 'carreras' && (!anterior || (Object.hasOwn(cambios, 'escuelaCodigo') && cambios.escuelaCodigo !== anterior.escuelaCodigo))) {
         const codigo = cambios.escuelaCodigo;
-        if (typeof codigo !== 'string' || !codigo || !await almacen.buscar('escuelas', 'codigo', codigo)) {
-            errores.escuelaCodigo = 'Seleccione una escuela disponible.';
+        const escuela = typeof codigo === 'string' && codigo && await almacen.buscar('escuelas', 'codigo', codigo);
+        if (!escuela || escuela.activo === false) {
+            errores.escuelaCodigo = 'Seleccione una escuela activa.';
         }
     }
 
@@ -79,11 +80,11 @@ async function validarDatosCurriculares(config, cambios, anterior) {
         const usuarios = await almacen.listar('usuarios');
         const valor = cambios[campo];
         const valido = typeof valor === 'string' && valor && usuarios.some(usuario =>
-            usuario.rol === 'dir' && (campo === 'directorId'
+            usuario.rol === 'dir' && usuario.activo !== false && (campo === 'directorId'
                 ? String(usuario.id) === valor
-                : usuario.activo !== false && usuario.nombre?.trim() === valor)
+                : usuario.nombre?.trim() === valor)
         );
-        if (!valido) errores[campo] = 'Seleccione un usuario con rol de director.';
+        if (!valido) errores[campo] = 'Seleccione un director activo.';
     }
 
     return errores;
@@ -150,6 +151,12 @@ const actualizar = manejar(async (req, res) => {
     if (['escuelas', 'carreras'].includes(config.coleccion)) {
         const anterior = await almacen.buscar(config.coleccion, config.clave, req.params.codigo);
         if (!anterior) return res.status(404).json({ mensaje: 'Registro no encontrado' });
+        if (config.coleccion === 'escuelas' && anterior.activo !== false && cambios.activo === false) {
+            const carreras = await almacen.listar('carreras');
+            if (carreras.some(carrera => carrera.activo !== false && carrera.escuelaCodigo === anterior.codigo)) {
+                return res.status(409).json({ mensaje: 'La escuela tiene carreras activas asociadas.' });
+            }
+        }
         const errores = await validarDatosCurriculares(config, cambios, anterior);
         if (Object.keys(errores).length) {
             return res.status(400).json({ mensaje: 'Revise los datos ingresados.', errores });
@@ -166,13 +173,6 @@ const eliminar = manejar(async (req, res) => {
 
     if (!config.permiteEliminar) {
         return res.status(403).json({ mensaje: 'Este recurso no permite eliminar registros. Use desactivar.' });
-    }
-
-    if (config.coleccion === 'escuelas') {
-        const carreras = await almacen.listar('carreras');
-        if (carreras.some(carrera => carrera.escuelaCodigo === req.params.codigo)) {
-            return res.status(409).json({ mensaje: 'La escuela tiene carreras asociadas.' });
-        }
     }
 
     const eliminado = await almacen.eliminar(config.coleccion, config.clave, req.params.codigo);

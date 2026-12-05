@@ -308,6 +308,13 @@ const ListadoUsuarios = {
             return;
         }
 
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
+        if (sesion.rol !== "admin") {
+            this.mostrarMensaje("Solo el administrador puede consultar usuarios.", "danger");
+            return;
+        }
+
         try {
 
             this.usuarios = await Api.obtener("/usuarios");
@@ -327,8 +334,8 @@ const ListadoUsuarios = {
             return;
         }
 
-        const sesion = Autenticacion.obtenerSesion();
-        if (sesion?.rol === "admin") this.prepararCambioEstado(buscador, sesion);
+        document.getElementById("registrar-nuevo-usuario").classList.remove("d-none");
+        this.prepararCambioEstado(buscador, sesion);
 
         // Mostrar todos los usuarios inicialmente.
         this.filtrarUsuarios("");

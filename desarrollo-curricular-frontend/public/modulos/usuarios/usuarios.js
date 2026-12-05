@@ -256,10 +256,18 @@ const Usuarios = {
         }
     },
 
-    iniciarFormulario() {
+    async iniciarFormulario() {
         const formulario = document.getElementById("form-usuario");
 
         if (!formulario) return;
+
+        const sesion = await Autenticacion.listo;
+        if (!sesion) return;
+        if (sesion.rol !== "admin") {
+            for (const control of formulario.elements) control.disabled = true;
+            this.mostrarMensaje("El registro de usuarios requiere un perfil de administrador.");
+            return;
+        }
 
         // Desactivar mensajes nativos del navegador.
         formulario.noValidate = true;

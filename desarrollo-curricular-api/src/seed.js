@@ -1,5 +1,7 @@
 // crea el primer administrador si no existe ninguno
 require('dotenv').config({ quiet: true });
+const mongoose = require('mongoose');
+const conectarDB = require('./db');
 
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
@@ -8,6 +10,7 @@ const almacen = require('./data/almacen.js');
 const scrypt = promisify(crypto.scrypt);
 
 async function main() {
+    await conectarDB();
     const usuarios = await almacen.listar('usuarios');
     if (usuarios.some((usuario) => usuario.rol === 'admin')) {
         console.log('Ya existe un administrador.');
@@ -43,4 +46,4 @@ async function main() {
     console.log('Administrador creado.');
 }
 
-main();
+main().catch(console.error).finally(() => mongoose.disconnect());

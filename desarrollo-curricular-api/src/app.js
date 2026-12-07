@@ -9,6 +9,7 @@ const session = require('express-session');
 const rutasAuth = require('./routes/auth.routes');
 const rutasCursos = require('./routes/cursos.routes');
 const rutasRecursos = require('./routes/recursos.routes');
+const rutasReportes = require('./routes/reportes.routes');
 const rutasUsuarios = require('./routes/usuarios.routes');
 const { requiereSesion } = require('./middleware/autenticacion');
 
@@ -46,6 +47,7 @@ app.use('/api', requiereSesion);
 // agregar rutas aca (dejando esta generica de ultima)
 app.use('/api/usuarios', rutasUsuarios);
 app.use('/api/cursos', rutasCursos);
+app.use('/api/reportes', rutasReportes);
 app.use('/api', rutasRecursos);
 
 // Si la ruta no existe

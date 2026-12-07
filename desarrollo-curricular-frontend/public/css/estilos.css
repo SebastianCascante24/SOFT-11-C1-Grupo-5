@@ -222,3 +222,6 @@ h1 {
 
 /* Login: ancho maximo de la tarjeta */
 .login-tarjeta { max-width: 440px; }
+
+/* Reportes: observaciones largas se cortan en la tabla */
+.celda-observaciones { max-width: 260px; }

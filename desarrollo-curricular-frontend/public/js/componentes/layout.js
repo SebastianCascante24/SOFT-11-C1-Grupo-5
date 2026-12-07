@@ -11,6 +11,7 @@ const Layout = (function () {
         { texto: 'Carreras', ruta: 'modulos/carreras/listado.html', modulo: 'carreras' },
         { texto: 'Cursos', ruta: 'modulos/cursos/listado.html', modulo: 'cursos' },
         { texto: 'Revisión de cursos', ruta: 'modulos/revision/pendientes.html', modulo: 'revision' },
+        { texto: 'Reportes', ruta: 'modulos/reportes/cursos.html', modulo: 'reportes' },
         { texto: 'Áreas SFIA', ruta: 'modulos/catalogos/listado.html?catalogo=areas-sfia', modulo: 'catalogos', catalogo: 'areas-sfia' },
         { texto: 'Temática', ruta: 'modulos/catalogos/listado.html?catalogo=tematicas', modulo: 'catalogos', catalogo: 'tematicas' },
         { texto: 'Metodologías de aprendizaje', ruta: 'modulos/catalogos/listado.html?catalogo=metodologias', modulo: 'catalogos', catalogo: 'metodologias' },
@@ -53,7 +54,6 @@ const Layout = (function () {
             <option value="es">Español</option>
             <option value="en">English</option>
           </select>
-          <!-- A de admin por ahora -->
           <button type="button" class="app-avatar btn" id="encabezado-avatar" aria-label="Perfil">A</button>
           <button type="button" class="btn btn-secondary p-2" id="encabezado-cerrar-sesion" title="Cerrar sesión" aria-label="Cerrar sesión">${construirIcono('cerrar-sesion.svg')}</button>
           <button type="button" class="navbar-toggler d-md-none" data-bs-toggle="collapse" data-bs-target="#app-menu-contenedor" aria-controls="app-menu-contenedor" aria-expanded="false" aria-label="Abrir menú">

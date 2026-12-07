@@ -8,9 +8,10 @@ Proyecto Integrador 1 · Sistema de gestión para el Departamento de Desarrollo 
 
     cd desarrollo-curricular-api
     npm install
+    cd desarrollo-curricular-frontend
+    npm install
 
 Paquetes que usa la API: express, cors, dotenv, mongoose y express-session.
-El frontend no necesita instalar nada (Bootstrap ya está en la carpeta bootstrap/).
 
 ## Archivo .env
 
@@ -27,7 +28,6 @@ Crear desarrollo-curricular-api/.env:
 - SESION_SECRETO: cualquier texto largo y aleatorio.
 - MONGODB_URI: cadena de conexión de Atlas.
 - ADMIN_CORREO y ADMIN_PASSWORD: solo para crear el primer administrador (la contraseña lleva mayúscula, minúscula, número y símbolo).
-- GEMINI_API_KEY y GEMINI_MODEL: opcionales, solo para el botón Sugerir de los catálogos.
 
 ## Primer arranque
 
@@ -36,6 +36,10 @@ Crear el administrador (una sola vez):
     node src/seed.js
 
 Iniciar la API:
+
+    npm run dev
+
+Iniciar el frontend:
 
     npm run dev
 

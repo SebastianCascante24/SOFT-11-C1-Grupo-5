@@ -159,31 +159,37 @@ schoolSelect.addEventListener("change", () => {
     });
   }
 
+  // Campos siempre obligatorios al enviar a revisión (con su mensaje).
+  // openingDate y certifier NO están aquí: solo son obligatorios cuando
+  // E-commerce / certificación = "Sí" (se validan más abajo).
+  // program, desirable, competencies, entryProfile y exitProfile son opcionales.
+  const REQUIRED_MESSAGES = {
+    school: "Seleccione la escuela.", career: "Seleccione una carrera de la escuela.",
+    code: "Ingrese el código del curso.", name: "Ingrese el nombre del curso.",
+    powerName: "Ingrese el nombre en Power Accounts.", ecommerce: "Seleccione una opción.",
+    currency: "Seleccione la moneda.", sfia: "Seleccione un área SFIA.", topic: "Seleccione una temática.",
+    credits: "Ingrese un número de créditos válido.", classHours: "Ingrese un número de horas válido.",
+    extraHours: "Ingrese un número de horas válido.", modality: "Seleccione la modalidad.",
+    complexity: "Seleccione el nivel de complejidad.", requirements: "Ingrese los requisitos o indique «Ninguno».",
+    shortDescription: "Ingrese la descripción corta del curso.", metaDescription: "Ingrese la meta descripción del curso.",
+    longDescription: "Ingrese la descripción larga del curso.", capabilities: "Complete las capacidades específicas.",
+    keywords: "Ingrese mínimo una palabra clave válida.", metadata: "Ingrese la metadata del curso."
+  };
+
   function validateField(id, mode) {
     const el = get(id);
     const v = el.value.trim();
     let error = "";
-    const required = mode === "submit" ||
+    if (mode === "draft" && !["school", "code", "name"].includes(id)) {
+      setError(id, "");
+      return true;
+    }
+    const required =
+      (mode === "submit" && Object.prototype.hasOwnProperty.call(REQUIRED_MESSAGES, id)) ||
       (mode === "draft" && ["school", "code", "name"].includes(id));
-      if (mode === "draft" && !["school", "code", "name"].includes(id)) {
-  setError(id, "");
-  return true;
-}
 
     if (required && !v) {
-      const labels = {
-        school: "Seleccione la escuela.", career: "Seleccione una carrera de la escuela.",
-        code: "Ingrese el código del curso.", name: "Ingrese el nombre del curso.",
-        powerName: "Ingrese el nombre en Power Accounts.", ecommerce: "Seleccione una opción.",
-        currency: "Seleccione la moneda.", sfia: "Seleccione un área SFIA.", topic: "Seleccione una temática.",
-        credits: "Ingrese un número de créditos válido.", classHours: "Ingrese un número de horas válido.",
-        extraHours: "Ingrese un número de horas válido.", modality: "Seleccione la modalidad.",
-        complexity: "Seleccione el nivel de complejidad.", requirements: "Ingrese los requisitos o indique «Ninguno».",
-        shortDescription: "Ingrese la descripción corta del curso.", metaDescription: "Ingrese la meta descripción del curso.",
-        longDescription: "Ingrese la descripción larga del curso.", capabilities: "Complete las capacidades específicas.",
-        keywords: "Ingrese mínimo una palabra clave válida.", metadata: "Ingrese la metadata del curso."
-      };
-      error = labels[id] || "Complete este campo.";
+      error = REQUIRED_MESSAGES[id] || "Complete este campo.";
     }
 
     if (!error && id === "code" && v) {
@@ -283,6 +289,10 @@ function collectCourse(status) {
 
   data.code = data.code.trim();
   data.name = data.name.trim();
+
+  // Los campos condicionales ocultos no deben guardarse con valores viejos.
+  if (data.ecommerce !== "Sí") data.openingDate = "";
+  if (data.certification !== "Sí") data.certifier = "";
   data.totalHours =
     Number(data.classHours || 0) + Number(data.extraHours || 0);
 
@@ -322,23 +332,24 @@ async function save(status) {
     get("editingCode").value = guardado.code;
     cursosExistentes = await cargarLista("/cursos");
 
-    if (status === "Borrador") {
-      showMessage(
-        `Borrador del curso "${guardado.name}" guardado correctamente.`,
-        "success"
-      );
-    } else {
-      showMessage(
-        `El curso "${guardado.name}" se guardó con estado "Pendiente de revisión".`,
-        "success"
-      );
-    }
+    // Guardar el aviso para mostrarlo en el listado y volver a él.
+    const aviso = status === "Borrador"
+      ? `Borrador del curso "${guardado.name}" guardado correctamente.`
+      : `El curso "${guardado.name}" se guardó con estado "Pendiente de revisión".`;
+    try { sessionStorage.setItem("cursosAviso", aviso); } catch { /* sin almacenamiento */ }
+    irAlListado();
+    return; // la página navega; los botones quedan deshabilitados a propósito
   } catch (error) {
     mostrarErrorApi(error);
-  } finally {
-    guardando = false;
-    botones.forEach(boton => { boton.disabled = false; });
   }
+
+  // Solo se llega aquí si hubo un error al guardar.
+  guardando = false;
+  botones.forEach(boton => { boton.disabled = false; });
+}
+
+function irAlListado() {
+  window.location.href = "listado.html";
 }
 
 // Muestra el error de la API, marcando los campos que indique.
@@ -365,10 +376,16 @@ function mostrarErrorApi(error) {
   function updateConditionalFields() {
     const ecommerce = get("ecommerce").value === "Sí";
     get("openingDateField").style.display = ecommerce ? "" : "none";
-    if (!ecommerce) setError("openingDate", "");
+    if (!ecommerce) {
+      get("openingDate").value = "";
+      setError("openingDate", "");
+    }
     const certification = get("certification").value === "Sí";
     get("certifierField").style.display = certification ? "" : "none";
-    if (!certification) setError("certifier", "");
+    if (!certification) {
+      get("certifier").value = "";
+      setError("certifier", "");
+    }
   }
 
   function updateCounters() {
@@ -418,20 +435,7 @@ function updateProgress() {
     save("Pendiente de revisión");
   });
   get("draftBtn").addEventListener("click", () => save("Borrador"));
-  get("cancelBtn").addEventListener("click", () => {
-    form.reset();
-    clearErrors();
-    clearMessage();
-    updateTotal();
-    updateConditionalFields();
-    updateCounters();
-    updateProgress();
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
-});
+  get("cancelBtn").addEventListener("click", irAlListado);
 
   function formHasData() {
     return [...form.querySelectorAll("input:not([readonly]), select, textarea")]

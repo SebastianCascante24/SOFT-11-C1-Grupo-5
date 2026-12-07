@@ -50,6 +50,10 @@ function prepararCurso(cuerpo) {
         curso.keywords = curso.keywords.split(',').map(texto).filter(Boolean);
     }
 
+    // Los campos condicionales solo aplican cuando su opcion es "Sí"
+    if (curso.ecommerce !== 'Sí') curso.openingDate = '';
+    if (curso.certification !== 'Sí') curso.certifier = '';
+
     // El total de horas siempre lo calcula el servidor
     curso.totalHours = Number(curso.classHours || 0) + Number(curso.extraHours || 0);
     return curso;

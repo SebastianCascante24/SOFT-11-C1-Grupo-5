@@ -169,5 +169,14 @@ document.addEventListener("DOMContentLoaded", () => {
     renderizarCursos();
   }
 
+  // Aviso dejado por el formulario de registro (guardar borrador / enviar a revisión).
+  try {
+    const aviso = sessionStorage.getItem("cursosAviso");
+    if (aviso) {
+      mensaje.textContent = aviso;
+      sessionStorage.removeItem("cursosAviso");
+    }
+  } catch { /* sin almacenamiento */ }
+
   iniciar();
 });

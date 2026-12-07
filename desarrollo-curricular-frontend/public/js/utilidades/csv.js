@@ -13,6 +13,11 @@ const Csv = {
         }
     },
 
+    // fecha de hoy como AAAA-MM-DD, para nombres de archivo
+    fechaDeHoy() {
+        return new Date().toLocaleDateString('sv-SE');
+    },
+
     // las filas vacias se conservan para que el numero de fila coincida con el del archivo
     analizar(texto) {
         const contenido = texto.replace(/^\uFEFF/, '');

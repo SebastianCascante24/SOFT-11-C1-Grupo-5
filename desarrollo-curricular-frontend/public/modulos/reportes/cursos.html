@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reporte de cursos revisados | Desarrollo Curricular y Docente</title>
+    <link rel="stylesheet" href="../../bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../css/base/variables.css">
+    <link rel="stylesheet" href="../../css/estilos.css">
+</head>
+
+<body>
+    <main id="contenido">
+        <h1 id="reporte-titulo">Reporte de cursos revisados</h1>
+        <div id="reporte-mensaje" role="status" aria-live="polite"></div>
+
+        <div id="reporte-contenido">
+            <section class="mb-3" aria-label="Resumen">
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-md-4">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="small text-secondary">Aprobados</div>
+                            <div class="h2 mb-0" id="reporte-aprobados">0</div>
+                        </div></div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="small text-secondary">Devueltos</div>
+                            <div class="h2 mb-0" id="reporte-devueltos">0</div>
+                        </div></div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="small text-secondary">Pendientes de revisión</div>
+                            <div class="h2 mb-0" id="reporte-pendientes">0</div>
+                        </div></div>
+                    </div>
+                </div>
+
+                <div class="progress-stacked" aria-hidden="true">
+                    <div class="progress" id="reporte-barra-aprobados" style="width: 0%"><div class="progress-bar bg-success"></div></div>
+                    <div class="progress" id="reporte-barra-devueltos" style="width: 0%"><div class="progress-bar bg-danger"></div></div>
+                    <div class="progress" id="reporte-barra-pendientes" style="width: 0%"><div class="progress-bar bg-warning"></div></div>
+                </div>
+            </section>
+
+            <section class="card mb-3" aria-labelledby="reporte-filtros-titulo">
+                <div class="card-body">
+                    <h2 class="h6 mb-3" id="reporte-filtros-titulo">Filtros</h2>
+
+                    <form id="reporte-formulario" class="row g-3" novalidate>
+                        <div class="col-12 col-md-6 col-lg-3">
+                            <label class="form-label" for="reporte-estado">Estado</label>
+                            <select class="form-select" id="reporte-estado">
+                                <option value="todos">Aprobados y devueltos</option>
+                                <option value="aprobado">Aprobados</option>
+                                <option value="devuelto">Devueltos</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <label class="form-label" for="reporte-escuela">Escuela</label>
+                            <select class="form-select" id="reporte-escuela">
+                                <option value="todas">Todas</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label" for="reporte-desde">Desde</label>
+                            <input type="date" class="form-control" id="reporte-desde">
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label" for="reporte-hasta">Hasta</label>
+                            <input type="date" class="form-control" id="reporte-hasta">
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="reporte-tabla-titulo">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h2 class="h6 mb-0" id="reporte-tabla-titulo">Cursos revisados</h2>
+                        <p id="reporte-contador" class="mb-0" role="status"></p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-secondary" id="reporte-limpiar">Limpiar filtros</button>
+                            <button type="button" class="btn btn-secondary" id="reporte-exportar">Exportar csv</button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover align-middle" aria-labelledby="reporte-tabla-titulo">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Código</th>
+                                    <th scope="col">Nombre</th>
+                                    <th scope="col">Escuela</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Revisión</th>
+                                    <th scope="col">Revisado por</th>
+                                    <th scope="col">Observaciones</th>
+                                    <th scope="col" class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reporte-cuerpo"></tbody>
+                        </table>
+                    </div>
+
+                    <p id="reporte-vacio" class="alert alert-info mb-0" role="status" hidden></p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="../../bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="../../js/componentes/layout.js"></script>
+    <script src="../../js/nucleo/api.js"></script>
+    <script src="../../js/nucleo/enrutador.js"></script>
+    <script src="../../js/nucleo/autenticacion.js"></script>
+    <script src="../../js/componentes/campana.js"></script>
+    <script src="../../js/utilidades/csv.js"></script>
+    <script src="../../js/componentes/notificacion.js"></script>
+    <script src="reportes.js"></script>
+</body>
+
+</html>
